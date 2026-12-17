@@ -572,7 +572,7 @@
     await Promise.all(draws); check(my);
     if (res.events.some((e) => e.type === 'deckEmpty')) { G.deck.count(0); }
     updateDeckCount();
-    if (res.events.some((e) => e.type === 'lastTrick')) say('ultimaMano', 2400, true);
+    if (res.events.some((e) => e.type === 'deckEmpty')) say('ultimaMano', 2400, true);
     if (res.gameOver) await endSequence(my);
   }
 
