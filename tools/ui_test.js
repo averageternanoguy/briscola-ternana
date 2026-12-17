@@ -81,7 +81,7 @@ async function shots(browser) {
   {
     const { ctx, page, errors } = await newPage(browser, 390, 844);
     await sleep(800);
-    await page.screenshot({ path: path.join(OUT, '01_home_v2.png') });
+    await page.screenshot({ path: path.join(OUT, '01_home_v3.png') });
     await page.click('#btn-rules'); await sleep(600);
     await page.screenshot({ path: path.join(OUT, 'x_rules.png') });
     out.home = errors; await ctx.close();
@@ -94,7 +94,7 @@ async function shots(browser) {
     out.home360 = errors; await ctx.close();
   }
   // 02 game: opponent led, player has 3 cards, deck+trump visible, bubble
-  for (const [w, h, name] of [[390, 844, '02_game_v2.png'], [360, 780, 'x_game_360.png'], [412, 732, 'x_game_412x732.png']]) {
+  for (const [w, h, name] of [[390, 844, '02_game_v3.png'], [360, 780, 'x_game_360.png'], [412, 732, 'x_game_412x732.png']]) {
     const { ctx, page, errors } = await newPage(browser, w, h, { __speed: 0.25, __autoplay: true });
     await page.evaluate(() => {
       window.__pauseWhen = (s) => s.turn === 0 && s.table.length === 1 && s.hands[0].length === 3 && s.deck.length > 0 && s.deck.length < 30 && s.captured[0].length + s.captured[1].length >= 4;
@@ -119,14 +119,14 @@ async function shots(browser) {
     await page.screenshot({ path: path.join(OUT, 'x_count.png') });
     await page.waitForFunction(() => window.__bt.screen === 'result', null, { timeout: 60000 });
     await sleep(1600);
-    await page.screenshot({ path: path.join(OUT, '03_result_v2.png') });
+    await page.screenshot({ path: path.join(OUT, '03_result_v3.png') });
     const b64 = await page.evaluate(async () => {
       const blob = await window.__bt.share();
       const buf = new Uint8Array(await blob.arrayBuffer());
       let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
       return btoa(s);
     });
-    fs.writeFileSync(path.join(OUT, '04_share_v2.png'), Buffer.from(b64, 'base64'));
+    fs.writeFileSync(path.join(OUT, '04_share_v3.png'), Buffer.from(b64, 'base64'));
     out.result = errors; await ctx.close();
   }
   // desktop

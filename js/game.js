@@ -10,9 +10,9 @@
    * ===================================================================== */
   const OPPONENTS = {
     // score: true = punteggio visibile durante la partita (a Inguastito si conta a mente)
-    facile:     { name: 'Fiju',      label: 'Facile',     img: 'avv_facile',     score: true },
-    normale:    { name: 'Bardascio', label: 'Normale',    img: 'avv_normale',    score: true },
-    inguastito: { name: 'Il Nonno',  label: 'Inguastito', img: 'avv_inguastito', score: false }
+    facile:     { name: 'Lu Fiju',      label: 'Facile',     img: 'avv_facile',     score: true },
+    normale:    { name: 'Lu Bardascio', label: 'Normale',    img: 'avv_normale',    score: true },
+    inguastito: { name: 'Lu Vecchiu',   label: 'Inguastito', img: 'avv_inguastito', score: false }
   };
 
   // Battute dell'avversario. Ogni voce e' una lista: ne viene scelta una a caso.
