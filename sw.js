@@ -1,5 +1,5 @@
 /* Briscola Ternana - offline cache (cache-first, versioned). Bump VERSION when assets change. */
-const VERSION = 'bt-v11';
+const VERSION = 'bt-v12';
 const ASSETS = [
   './',
   'index.html',
@@ -73,16 +73,31 @@ const ASSETS = [
   'assets/cards/webp/332/spade_fante.webp',
   'assets/cards/webp/332/spade_re.webp'
 ];
+// cache: 'reload' skips the browser HTTP cache (GitHub Pages sends max-age=600),
+// otherwise a new VERSION could be filled with the old files.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+function put(req, res) {
+  if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+  return res;
+}
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
-    return res;
-  }).catch(() => caches.match('index.html'))));
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const isImage = /\.(webp|png|jpe?g|woff2)$/i.test(url.pathname);
+  if (isImage) {
+    // images: cache first (they change only with a new VERSION)
+    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit ||
+      fetch(e.request, { cache: 'reload' }).then((res) => put(e.request, res))));
+    return;
+  }
+  // page, code, styles: network first, cache when offline
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => put(e.request, res))
+    .catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))));
 });
