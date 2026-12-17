@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Briscola Ternana</title>
+<meta name="description" content="Briscola Ternana: la briscola a due contro il computer. Tre avversari, tre livelli.">
+<meta name="theme-color" content="#2E7759">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Briscola">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/art/tavolo.webp" as="image" type="image/webp">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+
+<div id="stage">
+  <div id="table" aria-hidden="true"></div>
+  <div id="safe-probe" aria-hidden="true"></div>
+
+  <!-- ============ LOADING ============ -->
+  <section id="loading" class="screen is-active">
+    <img class="loading-icon" src="icons/icon-192.png" alt="">
+    <div class="loading-bar"><i id="loading-fill"></i></div>
+    <p class="loading-text">Mescolo le carte…</p>
+  </section>
+
+  <!-- ============ HOME ============ -->
+  <section id="home" class="screen" aria-label="Menu principale">
+    <div class="home-scrim"></div>
+    <header class="brand">
+      <div class="brand-fan" aria-hidden="true">
+        <img class="fan-card f1" alt="" data-card="spade_1">
+        <img class="fan-card f2" alt="" data-card="coppe_3">
+        <img class="fan-card f3" alt="" data-card="denari_1">
+        <img class="fan-card f4" alt="" data-card="bastoni_re">
+        <img class="fan-card f5" alt="" data-card="coppe_1">
+      </div>
+      <h1 class="brand-title">
+        <span class="bt-main">BRISCOLA</span>
+        <span class="bt-ribbon"><span>TERNANA</span></span>
+      </h1>
+    </header>
+
+    <div class="home-body">
+      <p class="section-label"><span>Scegli l'avversario</span></p>
+      <div class="opponents" role="radiogroup" aria-label="Avversario e difficoltà" id="opponents"></div>
+      <button class="btn btn-primary btn-play" id="btn-play"><span>GIOCA</span></button>
+      <div class="home-row">
+        <button class="btn-round" id="btn-rules" aria-label="Regole">?</button>
+        <div class="stats-strip" id="stats-strip"></div>
+        <button class="btn-round" id="btn-sound-home" aria-label="Suoni"></button>
+      </div>
+    </div>
+
+    <a class="atg-link" href="https://www.instagram.com/averageternanoguy/" target="_blank" rel="noopener" aria-label="Average Ternano Guy su Instagram">
+      <img src="assets/art/logo_white.webp" alt="Average Ternano Guy">
+    </a>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" class="screen" aria-label="Partita">
+    <div id="board"></div>
+
+    <div class="hud-opp" id="hud-opp">
+      <div class="avatar" id="opp-avatar"><img alt=""></div>
+      <div class="opp-plate">
+        <span class="opp-name" id="opp-name"></span>
+        <span class="badge" id="opp-badge"></span>
+      </div>
+    </div>
+    <div class="bubble" id="bubble" role="status" aria-live="polite"><span id="bubble-text"></span></div>
+
+    <button class="btn-round btn-menu" id="btn-menu" aria-label="Menu">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+
+    <div class="deck-count" id="deck-count"><b>33</b><span>nel mazzo</span></div>
+    <div class="turn-pill" id="turn-pill">Tocca a te</div>
+
+    <!-- end-of-game counting -->
+    <div class="count-layer" id="count-layer">
+      <div class="count-plate count-opp" id="count-opp"><span class="cp-name"></span><b class="cp-num">0</b></div>
+      <div class="count-plate count-me" id="count-me"><span class="cp-name">Tu</span><b class="cp-num">0</b></div>
+      <p class="count-hint">Tocca per contare più in fretta</p>
+    </div>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section id="result" class="screen" aria-label="Risultato">
+    <div class="result-scrim"></div>
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <div class="result-body">
+      <div class="result-portrait">
+        <div class="avatar avatar-xl" id="res-avatar"><img alt=""></div>
+        <div class="bubble bubble-static" id="res-bubble"><span></span></div>
+      </div>
+      <h2 class="result-title" id="res-title">HAI VINTO</h2>
+      <div class="score-plate">
+        <div class="sp-side"><span class="sp-label">Tu</span><b id="res-me">0</b></div>
+        <div class="sp-a">a</div>
+        <div class="sp-side"><span class="sp-label" id="res-opp-name">Lui</span><b id="res-opp">0</b></div>
+      </div>
+      <p class="result-sub" id="res-sub"></p>
+      <div class="result-actions">
+        <button class="btn btn-primary" id="btn-rematch"><span>RIVINCITA</span></button>
+        <div class="result-row">
+          <button class="btn btn-secondary" id="btn-change">Cambia avversario</button>
+          <button class="btn btn-green" id="btn-share">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Condividi
+          </button>
+        </div>
+      </div>
+    </div>
+    <a class="atg-link" href="https://www.instagram.com/averageternanoguy/" target="_blank" rel="noopener" aria-label="Average Ternano Guy su Instagram">
+      <img src="assets/art/logo_white.webp" alt="Average Ternano Guy">
+    </a>
+  </section>
+
+  <!-- ============ MENU (in game) ============ -->
+  <div class="modal" id="menu" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="sheet">
+      <h3 class="sheet-title">Pausa</h3>
+      <button class="btn btn-primary" id="m-resume"><span>RIPRENDI</span></button>
+      <div class="toggle-row">
+        <button class="toggle" id="m-sound"><span class="t-label">Suoni</span><span class="t-switch"></span></button>
+        <button class="toggle" id="m-music"><span class="t-label">Musica</span><span class="t-switch"></span></button>
+      </div>
+      <button class="btn btn-secondary" id="m-rules">Regole</button>
+      <button class="btn btn-ghost" id="m-quit">Abbandona la partita</button>
+    </div>
+  </div>
+
+  <!-- ============ RULES ============ -->
+  <div class="modal" id="rules" role="dialog" aria-modal="true" aria-label="Regole">
+    <div class="sheet sheet-rules">
+      <h3 class="sheet-title">Come si gioca</h3>
+      <div class="rules-scroll">
+        <p>Si gioca in due con il mazzo da 40 carte. Ognuno riceve <b>3 carte</b>; la carta successiva si scopre e il suo seme è la <b>briscola</b>: resta sotto al mazzo e sarà l'ultima a essere pescata.</p>
+        <p>A turno si gioca una carta. Non c'è obbligo di rispondere al seme: puoi buttare quello che vuoi.</p>
+        <p>La mano la prende la carta <b>più alta del seme giocato per primo</b>, a meno che non ci sia una <b>briscola</b>: allora vince la briscola più alta.</p>
+        <p>Chi prende pesca per primo e gioca la mano dopo. Finito il mazzo si giocano le ultime tre carte.</p>
+        <h4>Valore delle carte</h4>
+        <div class="values"><div class="v"><span>Asso</span><b>11</b></div><div class="v"><span>Tre</span><b>10</b></div><div class="v"><span>Re</span><b>4</b></div><div class="v"><span>Cavallo</span><b>3</b></div><div class="v"><span>Fante</span><b>2</b></div><div class="v"><span>Le altre</span><b>0</b></div></div>
+        <p>In tutto ci sono 120 punti: <b>vince chi supera 60</b>. Se finisce 60 a 60 è patta.</p>
+        <p class="muted">Durante la partita il punteggio non si vede, come al tavolo vero: bisogna tenere il conto a mente.</p>
+      </div>
+      <button class="btn btn-primary" id="rules-close"><span>HO CAPITO</span></button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="js/engine.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/share.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
