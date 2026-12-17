@@ -58,6 +58,9 @@
       <div class="home-row">
         <button class="btn-round" id="btn-rules" aria-label="Regole">?</button>
         <div class="stats-strip" id="stats-strip"></div>
+        <button class="btn-round btn-trofei" id="btn-trofei" aria-label="Trofei">
+          <img alt="" src="assets/trofei/t01.webp"><b class="tr-n">0</b>
+        </button>
         <button class="btn-round" id="btn-sound-home" aria-label="Suoni"></button>
       </div>
     </div>
@@ -163,6 +166,20 @@
     </div>
   </div>
 
+  <!-- ============ TROFEI ============ -->
+  <div class="modal" id="trofei" role="dialog" aria-modal="true" aria-label="Trofei">
+    <div class="sheet sheet-trofei">
+      <div class="tr-head"><h3 class="sheet-title">Trofei</h3><span class="tr-count" id="tr-count">0 / 20</span></div>
+      <div class="tr-progress"><i id="tr-bar"></i></div>
+      <div class="tr-list" id="tr-list"></div>
+      <button class="btn btn-primary" id="trofei-close"><span>CHIUDI</span></button>
+    </div>
+  </div>
+
+  <div class="trophy-pop" id="trophy-pop" role="status" aria-live="polite">
+    <img alt=""><div><em></em><p></p></div>
+  </div>
+
   <div class="toast" id="toast"></div>
 </div>
 
@@ -170,6 +187,7 @@
 <script src="js/ai.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/share.js"></script>
+<script src="js/trofei.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

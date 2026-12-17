@@ -54,7 +54,7 @@
   const ATG_URL = 'https://www.instagram.com/averageternanoguy/';
 
   /* ===================================================================== */
-  const E = window.BriscolaEngine, AI = window.BriscolaAI, SFX = window.BriscolaAudio, SHARE = window.BriscolaShare;
+  const E = window.BriscolaEngine, AI = window.BriscolaAI, SFX = window.BriscolaAudio, SHARE = window.BriscolaShare, TR = window.BriscolaTrofei;
   const $ = (s) => document.querySelector(s);
   const stage = $('#stage'), board = $('#board'), gameEl = $('#game');
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -73,6 +73,7 @@
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (raw) { store = Object.assign(defaults(), raw); store.stats = Object.assign(defaults().stats, raw.stats || {}); }
   } catch (e) { /* private mode */ }
+  TR.ensure(store);
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ } };
 
   /* ---------------- assets ---------------- */
@@ -384,7 +385,8 @@
       hand: [], opp: [], table: [],
       deck: new Stack(cardSrc('back')),
       piles: [new Stack(cardSrc('back')), new Stack(cardSrc('back'))],
-      trump: null, lastLine: -9, result: null
+      trump: null, lastLine: -9, result: null,
+      tr: TR.newMatch(level)
     };
     G.deck.set(Object.assign({}, L.deck, { z: 10 }));
     G.piles.forEach((p, i) => { p.set(Object.assign({}, L.pile[i], { z: 12 })); p.count(0); });
@@ -558,6 +560,7 @@
     pile.count(pile.n + 2);
     SFX.play('place');
     if (OPPONENTS[G.level].score) updateScore(false, w);
+    trophies(TR.onTrick(G.tr, res, G.state));
 
     // draws: winner first
     const draws = [];
@@ -704,12 +707,65 @@
     if (outcome === 'win') { st.w++; store.streak++; store.best = Math.max(store.best, store.streak); }
     else if (outcome === 'lose') { st.l++; store.streak = 0; }
     else { st.d++; }
+    const endIds = TR.onEnd(G.tr, { outcome, me, opp, captured: G.state.captured[0] }, store);
     save();
     renderResult();
     show('result');
     SFX.play(outcome === 'win' ? 'win' : outcome === 'lose' ? 'lose' : 'draw');
     if (outcome === 'win') confetti();
     setTimeout(() => $('#res-bubble').classList.add('show'), 450);
+    setTimeout(() => trophies(endIds), 1300);
+  }
+
+  /* ---------------- trofei ---------------- */
+  const trQueue = [];
+  let trBusy = false;
+  function trophies(ids) {
+    const fresh = TR.unlock(store, ids || []);
+    if (!fresh.length) return;
+    save();
+    fresh.forEach((id) => trQueue.push(id));
+    if (!trBusy) nextTrophy();
+  }
+  function nextTrophy() {
+    const id = trQueue.shift();
+    if (!id) { trBusy = false; return; }
+    trBusy = true;
+    const t = TR.BY_ID[id], tier = TR.TIERS[t.tier];
+    const el = $('#trophy-pop');
+    el.style.setProperty('--tc', tier.color);
+    el.className = 'trophy-pop tier-' + t.tier;
+    el.querySelector('img').src = t.img;
+    el.querySelector('em').textContent = tier.label + ' · trofeo sbloccato';
+    el.querySelector('p').textContent = t.desc;
+    void el.offsetWidth;
+    el.classList.add('show');
+    SFX.play(tier.sound);
+    setTimeout(() => { el.classList.remove('show'); setTimeout(nextTrophy, 420); }, t.tier === 'leggendario' ? 3600 : 2800);
+  }
+  function renderTrophies() {
+    const n = TR.count(store), tot = TR.LIST.length;
+    $('#tr-count').textContent = n + ' / ' + tot;
+    $('#tr-bar').style.width = Math.round(n / tot * 100) + '%';
+    const list = $('#tr-list');
+    list.innerHTML = '';
+    TR.TIER_ORDER.forEach((tid) => {
+      const tier = TR.TIERS[tid];
+      const h = document.createElement('div');
+      h.className = 'tr-tier'; h.style.setProperty('--tc', tier.color); h.textContent = tier.label;
+      list.appendChild(h);
+      TR.LIST.filter((t) => t.tier === tid).forEach((t) => {
+        const got = !!store.trofei[t.id];
+        const row = document.createElement('div');
+        row.className = 'tr-row' + (got ? '' : ' locked');
+        row.style.setProperty('--tc', tier.color);
+        row.innerHTML = '<img alt="" src="' + t.img + '"><p></p>' + (got ? '' : '<span class="tr-lock" aria-label="Da sbloccare"></span>');
+        row.querySelector('p').textContent = t.desc;
+        list.appendChild(row);
+      });
+    });
+    const badge = $('#btn-trofei .tr-n');
+    if (badge) badge.textContent = n;
   }
 
   function renderResult() {
@@ -804,8 +860,9 @@
     });
     const tot = LEVELS.reduce((a, lv) => ({ w: a.w + store.stats[lv].w, l: a.l + store.stats[lv].l }), { w: 0, l: 0 });
     $('#stats-strip').innerHTML =
-      `<div class="st"><b>${tot.w}</b>vinte</div><div class="st"><b>${tot.l}</b>perse</div><div class="st st-gold"><b>${store.best}</b>serie migliore</div>`;
+      `<div class="st"><b>${tot.w}</b>vinte</div><div class="st"><b>${tot.l}</b>perse</div><div class="st st-gold"><b>${store.best}</b>record</div>`;
     renderSoundBtn();
+    renderTrophies();
   }
 
   // the four aces fanned behind the title
@@ -854,6 +911,9 @@
     $('#btn-play').addEventListener('click', () => { SFX.play('tap'); startMatch(store.level); });
     $('#btn-rules').addEventListener('click', () => { SFX.play('tap'); openModal('rules'); });
     $('#rules-close').addEventListener('click', () => closeModal('rules'));
+    $('#btn-trofei').addEventListener('click', () => { SFX.play('tap'); renderTrophies(); openModal('trofei'); $('#tr-list').scrollTop = 0; });
+    $('#trofei-close').addEventListener('click', () => closeModal('trofei'));
+    $('#trofei').addEventListener('click', (e) => { if (e.target.id === 'trofei') closeModal('trofei'); });
     $('#rules').addEventListener('click', (e) => { if (e.target.id === 'rules') closeModal('rules'); });
     $('#btn-sound-home').addEventListener('click', () => { setSound(!store.sound); SFX.play('tap'); });
     $('#btn-menu').addEventListener('click', () => { paused = true; SFX.play('tap'); openModal('menu'); });
@@ -932,7 +992,8 @@
       me: G.result.me, opp: G.result.opp, portrait: 'assets/art/' + OPPONENTS[G.level].img + '.jpg', table: tableSrc(),
       logo: 'assets/art/logo_white.png', title: titleSrc(), cards: ACES.map(cardSrc)
     }),
-    OPPONENTS, LINES, ATG_URL
+    OPPONENTS, LINES, ATG_URL,
+    trophies: (ids) => trophies(ids), get store() { return store; }, openTrophies: () => { renderTrophies(); openModal('trofei'); }
   };
 
   boot();

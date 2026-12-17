@@ -63,6 +63,17 @@
     o.start(t); o.stop(t + dur + 0.05);
   }
 
+  function trophy(t, notes, sparkle) {
+    notes.forEach(function (f, i) {
+      var last = i === notes.length - 1;
+      tone(t + i * 0.085, f, last ? 0.85 : 0.2, { gain: 0.12, type: 'triangle' });
+      tone(t + i * 0.085, f * 2, last ? 0.6 : 0.12, { gain: 0.035, type: 'sine' });
+    });
+    for (var k = 0; k < sparkle * 5; k++) {
+      tone(t + 0.25 + k * 0.06 + Math.random() * 0.03, 2400 + Math.random() * 1800, 0.12, { gain: 0.02, type: 'sine' });
+    }
+  }
+
   var SOUNDS = {
     // card sliding across the cloth
     slide: function (t) {
@@ -115,6 +126,15 @@
         tone(t + i * 0.24, f, i === 3 ? 0.9 : 0.3, { gain: 0.13, type: 'triangle', attack: 0.02 });
       });
       tone(t + 0.72, 130.81, 0.9, { gain: 0.08, type: 'sine' });
+    },
+    // trophy unlocked: one chime per rarity, richer as it gets rarer
+    t_normale: function (t) { trophy(t, [783.99, 1046.5], 0); },
+    t_raro: function (t) { trophy(t, [659.25, 987.77, 1318.5], 0); },
+    t_superraro: function (t) { trophy(t, [587.33, 880, 1174.66, 1760], 1); },
+    t_epico: function (t) { trophy(t, [523.25, 783.99, 1046.5, 1318.5, 1567.98], 2); },
+    t_leggendario: function (t) {
+      trophy(t, [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093], 3);
+      [523.25, 659.25, 783.99].forEach(function (f) { tone(t + 0.62, f, 1.6, { gain: 0.06, type: 'triangle', attack: 0.04 }); });
     },
     draw: function (t) {
       tone(t, 523.25, 0.3, { gain: 0.12, type: 'triangle' });
