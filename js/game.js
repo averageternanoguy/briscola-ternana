@@ -26,7 +26,7 @@
       perdeCarico: ["Pozzi cecatte"],
       ultimaMano: ["Prepàrate che mo' te sdrumo pure l'urdime tre!"],
       vince: ["Vatte a ffà 'na passeggiata a Piediluco a schiaritte l'idee, va'!"],
-      perde: ["C'hai avuto più cculo che anima"],
+      perde: ["C'hai avuto più culo che anima"],
       patta: ["Manco a fallo apposta!"]
     },
     normale: {
@@ -35,7 +35,7 @@
       perdeCarico: ["Pozzi cecatte"],
       ultimaMano: ["Prepàrate che mo' te sdrumo pure l'urdime tre!"],
       vince: ["Vatte a ffà 'na passeggiata a Piediluco a schiaritte l'idee, va'!"],
-      perde: ["C'hai avuto più cculo che anima"],
+      perde: ["C'hai avuto più culo che anima"],
       patta: ["Manco a fallo apposta!"]
     },
     inguastito: {

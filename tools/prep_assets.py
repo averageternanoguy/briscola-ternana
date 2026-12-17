@@ -99,7 +99,7 @@ def build_table():
     # background (cover, centred) crops a further ~5% of the width on each side. So the
     # brand size is limited to the part of the cork that phones actually show.
     vis_l, vis_r = src.width * 0.09, ccx + cr
-    d_raw = cr * 0.66
+    d_raw = cr * 1.80  # Federico: logo as big as the whole coaster
     # Federico (17/12): the brand must sit on the coaster's real centre
     icx = ccx
     cx, cy, rad = icx * s, ccy * s, cr * s
@@ -109,7 +109,11 @@ def build_table():
     mi = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.55))
     m = np.asarray(mi).astype(np.float32) / 255.0
     x0, y0 = int(round(cx - d / 2)), int(round(cy - d / 2))
-    region = base[y0:y0 + d, x0:x0 + d]
+    # the coaster is cut by the photo's left and bottom edges: clip the stamp too
+    ax0, ay0 = max(x0, 0), max(y0, 0)
+    ax1, ay1 = min(x0 + d, W), min(y0 + d, H)
+    m = m[ay0 - y0:ay1 - y0, ax0 - x0:ax1 - x0]
+    region = base[ay0:ay1, ax0:ax1]
     # cork texture: luminance high-pass -> ink sits less in the bright grains
     lum = region.mean(axis=2)
     lum_blur = np.asarray(Image.fromarray((lum * 255).astype(np.uint8)).filter(
@@ -121,7 +125,7 @@ def build_table():
     a = (m * coverage)[..., None]
     ink = np.array([0.30, 0.18, 0.11], np.float32)  # dark brown, multiplied
     region[:] = region * (1 - a) + region * ink * a
-    base[y0:y0 + d, x0:x0 + d] = region
+    base[ay0:ay1, ax0:ax1] = region
 
     out = Image.fromarray(np.clip(base * 255, 0, 255).astype(np.uint8))
     out.save(p(ART, 'tavolo.webp'), 'WEBP', quality=82, method=6)
