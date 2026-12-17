@@ -47,8 +47,20 @@ async function newPage(browser, w, h, init) {
 async function playFull(browser, level) {
   const { ctx, page, errors } = await newPage(browser, 390, 844, { __speed: 0.12, __autoplay: true });
   const t0 = Date.now();
+  // live scoreboard: every time it's the player's turn, it must be visible and in sync on
+  // Facile/Normale, hidden on Inguastito
+  await page.evaluate(() => {
+    window.__sbLog = [];
+    const pill = document.querySelector('#turn-pill');
+    new MutationObserver(() => {
+      if (!pill.classList.contains('show')) return;
+      const el = document.querySelector('#scoreboard'), st = window.__bt.G.state;
+      window.__sbLog.push({ vis: getComputedStyle(el).visibility === 'visible', ok: +document.querySelector('#sb-me').textContent === st.points[0] && +document.querySelector('#sb-opp').textContent === st.points[1] });
+    }).observe(pill, { attributes: true, attributeFilter: ['class'] });
+  });
   await page.evaluate((lv) => window.__bt.start(lv), level);
   await page.waitForFunction(() => window.__bt.screen === 'result', null, { timeout: 180000 });
+  const sb = await page.evaluate(() => ({ checks: window.__sbLog.length, visible: window.__sbLog.filter((x) => x.vis).length, inSync: window.__sbLog.filter((x) => x.ok).length }));
   const r = await page.evaluate(() => ({ result: window.__bt.G.result, title: document.querySelector('#res-title').textContent, pts: window.__bt.G.state.points }));
   // rematch then quit, to exercise those paths
   await page.click('#btn-rematch');
@@ -60,7 +72,7 @@ async function playFull(browser, level) {
   await sleep(500);
   const scr2 = await page.evaluate(() => window.__bt.screen);
   await ctx.close();
-  return { level, ms: Date.now() - t0, ...r, afterRematch: scr, afterQuit: scr2, errors };
+  return { level, ms: Date.now() - t0, ...r, scoreboard: sb, afterRematch: scr, afterQuit: scr2, errors };
 }
 
 async function shots(browser) {
@@ -69,7 +81,7 @@ async function shots(browser) {
   {
     const { ctx, page, errors } = await newPage(browser, 390, 844);
     await sleep(800);
-    await page.screenshot({ path: path.join(OUT, '01_home.png') });
+    await page.screenshot({ path: path.join(OUT, '01_home_v2.png') });
     await page.click('#btn-rules'); await sleep(600);
     await page.screenshot({ path: path.join(OUT, 'x_rules.png') });
     out.home = errors; await ctx.close();
@@ -82,11 +94,11 @@ async function shots(browser) {
     out.home360 = errors; await ctx.close();
   }
   // 02 game: opponent led, player has 3 cards, deck+trump visible, bubble
-  for (const [w, h, name] of [[390, 844, '02_game.png'], [360, 780, 'x_game_360.png']]) {
+  for (const [w, h, name] of [[390, 844, '02_game_v2.png'], [360, 780, 'x_game_360.png'], [412, 732, 'x_game_412x732.png']]) {
     const { ctx, page, errors } = await newPage(browser, w, h, { __speed: 0.25, __autoplay: true });
     await page.evaluate(() => {
       window.__pauseWhen = (s) => s.turn === 0 && s.table.length === 1 && s.hands[0].length === 3 && s.deck.length > 0 && s.deck.length < 30 && s.captured[0].length + s.captured[1].length >= 4;
-      window.__bt.start('inguastito');
+      window.__bt.start('normale');
     });
     await page.waitForFunction(() => { const G = window.__bt.G; return G && window.__pauseWhen(G.state) && document.querySelector('#turn-pill').classList.contains('show'); }, null, { timeout: 120000 });
     await page.evaluate(() => { window.__speed = 1; });
@@ -107,14 +119,14 @@ async function shots(browser) {
     await page.screenshot({ path: path.join(OUT, 'x_count.png') });
     await page.waitForFunction(() => window.__bt.screen === 'result', null, { timeout: 60000 });
     await sleep(1600);
-    await page.screenshot({ path: path.join(OUT, '03_result.png') });
+    await page.screenshot({ path: path.join(OUT, '03_result_v2.png') });
     const b64 = await page.evaluate(async () => {
       const blob = await window.__bt.share();
       const buf = new Uint8Array(await blob.arrayBuffer());
       let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
       return btoa(s);
     });
-    fs.writeFileSync(path.join(OUT, '04_share.png'), Buffer.from(b64, 'base64'));
+    fs.writeFileSync(path.join(OUT, '04_share_v2.png'), Buffer.from(b64, 'base64'));
     out.result = errors; await ctx.close();
   }
   // desktop

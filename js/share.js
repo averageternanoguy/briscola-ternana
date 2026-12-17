@@ -40,9 +40,9 @@
     var fontsReady = document.fonts ? Promise.all([
       document.fonts.load('100px Anton'), document.fonts.load('800 40px Inter'), document.fonts.load('700 40px Inter')
     ]).catch(function () {}) : Promise.resolve();
-    var imgs = [o.table, o.portrait, o.logo].concat(o.cards || []).map(function (s) { return load(s).catch(function () { return null; }); });
+    var imgs = [o.table, o.portrait, o.logo, o.title].concat(o.cards || []).map(function (s) { return load(s).catch(function () { return null; }); });
     return Promise.all([fontsReady].concat(imgs)).then(function (r) {
-      var table = r[1], portrait = r[2], logo = r[3], cards = r.slice(4);
+      var table = r[1], portrait = r[2], logo = r[3], title = r[4], cards = r.slice(5);
       var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       var ctx = cv.getContext('2d');
 
@@ -52,29 +52,10 @@
       g.addColorStop(0, 'rgba(16,8,5,0.30)'); g.addColorStop(1, 'rgba(16,8,5,0.82)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
-      // title
-      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      ctx.font = '170px Anton';
-      ctx.fillStyle = C.ink; ctx.fillText('BRISCOLA', W / 2 + 7, 300 + 9);
-      shadowed(ctx, function () { ctx.fillStyle = C.cream; ctx.fillText('BRISCOLA', W / 2, 300); }, 0, 14, 30, 'rgba(0,0,0,.45)');
-      // red ribbon "TERNANA"
-      ctx.save(); ctx.translate(W / 2, 372); ctx.rotate(-3 * Math.PI / 180);
-      var rw = 520, rh = 96;
-      ctx.fillStyle = C.green; ctx.fillRect(-rw / 2, -rh / 2 + 10, rw, rh);
-      shadowed(ctx, function () {
-        ctx.beginPath();
-        ctx.moveTo(-rw / 2, -rh / 2); ctx.lineTo(rw / 2, -rh / 2); ctx.lineTo(rw / 2 - 22, 0); ctx.lineTo(rw / 2, rh / 2);
-        ctx.lineTo(-rw / 2, rh / 2); ctx.lineTo(-rw / 2 + 22, 0); ctx.closePath();
-        ctx.fillStyle = C.red; ctx.fill();
-      }, 6, 12, 20, 'rgba(0,0,0,.45)');
-      ctx.font = '74px Anton'; ctx.fillStyle = C.cream;
-      if ('letterSpacing' in ctx) { ctx.letterSpacing = '16px'; ctx.fillText('TERNANA', 8, 27); ctx.letterSpacing = '0px'; }
-      else ctx.fillText('T E R N A N A', 0, 27);
-      ctx.restore();
-
       // card fan behind the portrait
       var cy = 840;
-      var angles = [-24, 0, 24];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      var angles = cards.length === 4 ? [-33, -11, 11, 33] : [-24, 0, 24];
       cards.forEach(function (im, i) {
         if (!im) return;
         ctx.save(); ctx.translate(W / 2, cy + 120); ctx.rotate(angles[i] * Math.PI / 180);
@@ -102,6 +83,32 @@
       if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
       ctx.fillText(lbl, W / 2 + 2, cy + R + 38);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+
+      // title logo (same artwork as the home screen), over the top of the fan
+      if (title) {
+        var tw = 880, th = tw * title.height / title.width;
+        ctx.drawImage(title, W / 2 - tw / 2, 40, tw, th);
+      } else {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = '170px Anton';
+      ctx.fillStyle = C.ink; ctx.fillText('BRISCOLA', W / 2 + 7, 300 + 9);
+      shadowed(ctx, function () { ctx.fillStyle = C.cream; ctx.fillText('BRISCOLA', W / 2, 300); }, 0, 14, 30, 'rgba(0,0,0,.45)');
+      // red ribbon "TERNANA"
+      ctx.save(); ctx.translate(W / 2, 372); ctx.rotate(-3 * Math.PI / 180);
+      var rw = 520, rh = 96;
+      ctx.fillStyle = C.green; ctx.fillRect(-rw / 2, -rh / 2 + 10, rw, rh);
+      shadowed(ctx, function () {
+        ctx.beginPath();
+        ctx.moveTo(-rw / 2, -rh / 2); ctx.lineTo(rw / 2, -rh / 2); ctx.lineTo(rw / 2 - 22, 0); ctx.lineTo(rw / 2, rh / 2);
+        ctx.lineTo(-rw / 2, rh / 2); ctx.lineTo(-rw / 2 + 22, 0); ctx.closePath();
+        ctx.fillStyle = C.red; ctx.fill();
+      }, 6, 12, 20, 'rgba(0,0,0,.45)');
+      ctx.font = '74px Anton'; ctx.fillStyle = C.cream;
+      if ('letterSpacing' in ctx) { ctx.letterSpacing = '16px'; ctx.fillText('TERNANA', 8, 27); ctx.letterSpacing = '0px'; }
+      else ctx.fillText('T E R N A N A', 0, 27);
+      ctx.restore();
+
+      }
 
       // text panel
       var py = 1190, ph = 520;

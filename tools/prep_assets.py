@@ -5,7 +5,7 @@ Briscola Ternana - asset preparation.
 Run from the repo root:  python3 tools/prep_assets.py
 
 Inputs  (kept in the repo, not loaded at runtime):
-  assets/art/tavolo_raw.jpg, assets/art/avv_*_raw.jpg,
+  assets/art/tavolo_raw.jpg (864x1536 top-down photo, cork coaster bottom-left), assets/art/avv_*_raw.jpg,
   assets/art/1000000488.png (white logo), 1000000489.png (black logo),
   assets/art/1000323114.png (ATG icon), assets/cards/*.png
 Outputs (runtime):
@@ -15,6 +15,7 @@ Outputs (runtime):
   assets/art/logo_white.webp|.png, logo_black.webp, icon_atg.webp
   assets/cards/webp/<w>/<id>.webp  card faces at 332w and 166w
   icons/icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png
+The title logo (assets/art/title.svg/.webp/.png) is built by tools/build_title.js.
 """
 import os
 import numpy as np
@@ -49,6 +50,41 @@ def tower_only(size):
 
 
 # ---------------------------------------------------------------- table
+def find_coaster(src):
+    """Locate the round cork coaster in the bottom-left of the raw photo.
+
+    Cork = orange-brown hue with medium saturation, unlike the red/white gingham.
+    Returns the least-squares circle (cx, cy, r) fitted to the cork boundary, ignoring
+    the points on the image border (the coaster is cut by the left edge of the photo).
+    Measured on the Dec 2026 photo (864x1536): centre ~(58, 1296), r ~192.
+    """
+    hsv = np.asarray(src.convert('HSV')).astype(np.float32)
+    h, s, v = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
+    m = (h > 18) & (h < 45) & (s > 0.25) & (v > 0.35) & (v < 0.9)
+    Hh, Ww = m.shape
+    roi = np.zeros_like(m)
+    roi[int(Hh * 0.6):, :int(Ww * 0.55)] = True
+    mi = Image.fromarray(((m & roi) * 255).astype(np.uint8))
+    # morphological close then open (fills cork grain holes, drops stray pixels)
+    mi = mi.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9))
+    mi = mi.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.MaxFilter(7))
+    c = np.asarray(mi) > 127
+    inner = np.asarray(mi.filter(ImageFilter.MinFilter(3))) > 127
+    ys, xs = np.nonzero(c & ~inner)
+    keep = (xs > 6) & (xs < Ww - 6) & (ys < Hh - 6)
+    xs, ys = xs[keep].astype(np.float64), ys[keep].astype(np.float64)
+    A = np.c_[2 * xs, 2 * ys, np.ones_like(xs)]
+    b = xs ** 2 + ys ** 2
+    sel = np.ones(len(xs), bool)
+    for _ in range(4):  # fit, drop the worst 20%, refit
+        sol = np.linalg.lstsq(A[sel], b[sel], rcond=None)[0]
+        cx, cy = sol[0], sol[1]
+        r = np.sqrt(sol[2] + cx ** 2 + cy ** 2)
+        res = np.abs(np.hypot(xs - cx, ys - cy) - r)
+        sel = res <= np.percentile(res, 80)
+    return float(cx), float(cy), float(r)
+
+
 def build_table():
     src = Image.open(p(ART, 'tavolo_raw.jpg')).convert('RGB')
     W, H = 1080, 1920
@@ -56,10 +92,19 @@ def build_table():
     big = big.filter(ImageFilter.UnsharpMask(radius=1.6, percent=55, threshold=2))
     base = np.asarray(big).astype(np.float32) / 255.0
 
-    # Cork coaster (measured on the raw photo: centre ~(178,1322), r ~133) -> scale 1.25
+    ccx, ccy, cr = find_coaster(src)
+    print('coaster (raw px): centre (%.1f, %.1f) r %.1f' % (ccx, ccy, cr))
     s = W / src.width
-    cx, cy, rad = 177 * s, 1327 * s, 133 * s
-    d = int(round(rad * 2 * 0.55))
+    # The coaster is cut by the left edge of the photo and, on 19.5:9 / 20:9 phones, the
+    # background (cover, centred) crops a further ~5% of the width on each side. So the
+    # brand goes in the middle of the part of the cork that phones actually show:
+    # horizontally between x = 0.09*w (crop line) and the coaster's right rim, nudged
+    # towards the real centre so it doesn't crowd the rim on full 9:16 screens.
+    vis_l, vis_r = src.width * 0.09, ccx + cr
+    d_raw = min(cr * 0.75, (vis_r - vis_l) * 0.80)
+    icx = vis_l + (vis_r - vis_l) * 0.42
+    cx, cy, rad = icx * s, ccy * s, cr * s
+    d = int(round(d_raw * s))
     m, _ = icon_mask(d)
     # stamp-like edge: tiny blur so it sits "in" the cork, not on top of it
     mi = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.55))
@@ -83,7 +128,8 @@ def build_table():
     out.save(p(ART, 'tavolo.webp'), 'WEBP', quality=82, method=6)
     out.save(p(ART, 'tavolo.jpg'), 'JPEG', quality=82, optimize=True, progressive=True)
     # coaster crop for quick visual check
-    out.crop((int(cx - rad * 1.3), int(cy - rad * 1.3), int(cx + rad * 1.3), int(cy + rad * 1.3))).save('/tmp/coaster_check.png')
+    k = ccx * s
+    out.crop((0, int(cy - rad * 1.15), int(k + rad * 1.15), int(cy + rad * 1.15))).save('/tmp/coaster_check.png')
 
     blur = out.resize((270, 480), Image.LANCZOS).filter(ImageFilter.GaussianBlur(9))
     blur = Image.blend(blur, Image.new('RGB', blur.size, (16, 10, 8)), 0.45)
@@ -159,8 +205,10 @@ def build_cards():
 
 
 if __name__ == '__main__':
-    build_table()
-    build_portraits()
-    build_logos()
-    build_cards()
+    import sys
+    only = sys.argv[1:]  # e.g. `python3 tools/prep_assets.py table` (table|portraits|logos|cards)
+    if not only or 'table' in only: build_table()
+    if not only or 'portraits' in only: build_portraits()
+    if not only or 'logos' in only: build_logos()
+    if not only or 'cards' in only: build_cards()
     print('ok')

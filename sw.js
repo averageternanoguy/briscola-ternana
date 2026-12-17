@@ -1,5 +1,5 @@
 /* Briscola Ternana - offline cache (cache-first, versioned). Bump VERSION when assets change. */
-const VERSION = 'bt-v1';
+const VERSION = 'bt-v2';
 const ASSETS = [
   './',
   'index.html',
@@ -22,6 +22,7 @@ const ASSETS = [
   'assets/art/tavolo.webp',
   'assets/art/tavolo.jpg',
   'assets/art/tavolo_blur.jpg',
+  'assets/art/title.webp',
   'assets/art/logo_white.webp',
   'assets/art/logo_white.png',
   'assets/art/avv_facile.webp',

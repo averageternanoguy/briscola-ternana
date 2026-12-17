@@ -16,6 +16,7 @@
 <link rel="preload" href="assets/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/art/tavolo.webp" as="image" type="image/webp">
+<link rel="preload" href="assets/art/title.webp" as="image" type="image/webp">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -37,15 +38,16 @@
     <div class="home-scrim"></div>
     <header class="brand">
       <div class="brand-fan" aria-hidden="true">
-        <img class="fan-card f1" alt="" data-card="spade_1">
-        <img class="fan-card f2" alt="" data-card="coppe_3">
+        <img class="fan-card f1" alt="" data-card="bastoni_1">
+        <img class="fan-card f2" alt="" data-card="coppe_1">
         <img class="fan-card f3" alt="" data-card="denari_1">
-        <img class="fan-card f4" alt="" data-card="bastoni_re">
-        <img class="fan-card f5" alt="" data-card="coppe_1">
+        <img class="fan-card f4" alt="" data-card="spade_1">
       </div>
       <h1 class="brand-title">
-        <span class="bt-main">BRISCOLA</span>
-        <span class="bt-ribbon"><span>TERNANA</span></span>
+        <picture>
+          <source srcset="assets/art/title.webp" type="image/webp">
+          <img class="title-img" src="assets/art/title.png" alt="Briscola Ternana" width="1080" height="584">
+        </picture>
       </h1>
     </header>
 
@@ -82,6 +84,10 @@
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
     </button>
 
+    <div class="scoreboard" id="scoreboard" aria-label="Punteggio">
+      <div class="sb-row sb-me"><span class="sb-name">Tu</span><b id="sb-me">0</b></div>
+      <div class="sb-row sb-opp"><span class="sb-name" id="sb-opp-name"></span><b id="sb-opp">0</b></div>
+    </div>
     <div class="deck-count" id="deck-count"><b>33</b><span>nel mazzo</span></div>
     <div class="turn-pill" id="turn-pill">Tocca a te</div>
 
@@ -151,7 +157,7 @@
         <h4>Valore delle carte</h4>
         <div class="values"><div class="v"><span>Asso</span><b>11</b></div><div class="v"><span>Tre</span><b>10</b></div><div class="v"><span>Re</span><b>4</b></div><div class="v"><span>Cavallo</span><b>3</b></div><div class="v"><span>Fante</span><b>2</b></div><div class="v"><span>Le altre</span><b>0</b></div></div>
         <p>In tutto ci sono 120 punti: <b>vince chi supera 60</b>. Se finisce 60 a 60 è patta.</p>
-        <p class="muted">Durante la partita il punteggio non si vede, come al tavolo vero: bisogna tenere il conto a mente.</p>
+        <p class="muted">A livello Facile e Normale il punteggio si vede durante la partita. A livello Inguastito no, come al tavolo vero: bisogna tenere il conto a mente.</p>
       </div>
       <button class="btn btn-primary" id="rules-close"><span>HO CAPITO</span></button>
     </div>

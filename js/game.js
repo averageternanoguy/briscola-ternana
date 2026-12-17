@@ -9,9 +9,10 @@
    * CONFIG: names and lines are meant to be edited by the owner.
    * ===================================================================== */
   const OPPONENTS = {
-    facile:     { name: 'Il Bambino', label: 'Facile',     img: 'avv_facile' },
-    normale:    { name: 'Il Ragazzo', label: 'Normale',    img: 'avv_normale' },
-    inguastito: { name: 'Il Nonno',   label: 'Inguastito', img: 'avv_inguastito' }
+    // score: true = punteggio visibile durante la partita (a Inguastito si conta a mente)
+    facile:     { name: 'Fiju',      label: 'Facile',     img: 'avv_facile',     score: true },
+    normale:    { name: 'Bardascio', label: 'Normale',    img: 'avv_normale',    score: true },
+    inguastito: { name: 'Il Nonno',  label: 'Inguastito', img: 'avv_inguastito', score: false }
   };
 
   // Battute dell'avversario. Ogni voce e' una lista: ne viene scelta una a caso.
@@ -49,6 +50,7 @@
   };
 
   const LEVELS = ['facile', 'normale', 'inguastito'];
+  const ACES = ['bastoni_1', 'coppe_1', 'denari_1', 'spade_1'];
   const ATG_URL = 'https://www.instagram.com/averageternanoguy/';
 
   /* ===================================================================== */
@@ -78,6 +80,7 @@
   const cardSrc = (id) => WEBP ? 'assets/cards/webp/332/' + id + '.webp' : 'assets/cards/' + id + '.png';
   const artSrc = (name) => 'assets/art/' + name + (WEBP ? '.webp' : '.jpg');
   const tableSrc = () => 'assets/art/tavolo.jpg';
+  const titleSrc = () => 'assets/art/title.' + (WEBP ? 'webp' : 'png');
 
   function webpSupport() {
     return new Promise((res) => {
@@ -110,6 +113,22 @@
   /* ---------------- layout ---------------- */
   let W = 390, H = 844, BW = 110, BH = 174, safe = { t: 0, r: 0, b: 0, l: 0 }, L = null;
   const probe = $('#safe-probe');
+  const bubble = $('#bubble');
+
+  // Where things are on the tablecloth photo (raw 864x1536 px; drawn 'cover', centred, on the stage).
+  // Plate of pampepato top-right, wine glass bottom-right: cards and piles keep off them.
+  const PHOTO = { w: 864, h: 1536, plate: { x: 766, y: 279, r: 296 }, glassTop: 1030 };
+  function photo() {
+    const k = Math.max(W / PHOTO.w, H / PHOTO.h);
+    const ox = (W - PHOTO.w * k) / 2, oy = (H - PHOTO.h * k) / 2;
+    const pl = PHOTO.plate;
+    const P = { x: ox + pl.x * k, y: oy + pl.y * k, r: pl.r * k };
+    return {
+      plateLeftAt: (y) => { const d = P.r * P.r - (y - P.y) * (y - P.y); return d > 0 ? P.x - Math.sqrt(d) : W; },
+      plateBottomAt: (x) => { const d = P.r * P.r - (x - P.x) * (x - P.x); return d > 0 ? P.y + Math.sqrt(d) : 0; },
+      glassTop: oy + PHOTO.glassTop * k
+    };
+  }
 
   function computeLayout() {
     const r = stage.getBoundingClientRect();
@@ -119,37 +138,58 @@
     BW = Math.round(clamp(Math.min(W * 0.29, (H - safe.t - safe.b) * 0.135), 80, 150));
     BH = BW * 1049 / 664;
     gameEl.style.setProperty('--cw', BW + 'px');
+    const ph = photo();
 
     const handY = H - safe.b - BH * 0.5 - Math.max(12, H * 0.016);
-    const z0 = safe.t + 104;                       // below opponent HUD
-    const z1 = handY - BH * 0.5 - 40;              // above "tocca a te"
-    const ty = z0 + (z1 - z0) * 0.55;
-    const ds = 0.66, ps = 0.5, os = 0.47, ts = 0.84;
+    const ds = 0.66, ps = 0.5, os = 0.47;
     const dw = BW * ds, dh = BH * ds;
-    const deckX = safe.l + 14 + dw / 2;
+
+    // --- top-left column: avatar plate, his hand right under it, then the speech bubble.
+    // (the top-right corner is the plate of pampepato: only the menu button floats there)
+    const hudEl = $('#hud-opp');
+    const hb = hudEl.getBoundingClientRect();
+    const hudL = hb.width ? hb.left - r.left : safe.l + 12, hudR = hb.width ? hb.right - r.left : safe.l + 190;
+    const hudB = hb.height ? hb.bottom - r.top : safe.t + 74;
+    const ow = BW * os, oh = BH * os, oSpan = ow * (1 + 0.62 * 2) + 8;
+    const oppY = hudB + 6 + oh / 2;
+    const oppX = Math.max(safe.l + 10 + oSpan / 2, (hudL + hudR) / 2 - 6);
+    const bubbleTop = Math.round(oppY + oh / 2 + 12);
+    bubble.style.top = bubbleTop + 'px';
+    bubble.style.maxWidth = Math.round(clamp(Math.min(ph.plateLeftAt(bubbleTop), ph.plateLeftAt(bubbleTop + 60)) - 12 - (safe.l + 14), 170, 260)) + 'px';
+
+    // --- right column: captured piles between the plate and the wine glass
     const pileX = W - safe.r - BW * ps / 2 - 16;
+    const pH = BH * ps;
+    const pile0Y = Math.min(ph.glassTop - pH * 0.5 - 2, handY - BH * 0.5 - pH * 0.5 - 30);
+    const pile1Y = Math.max(ph.plateBottomAt(pileX - BW * ps * 0.5) + pH * 0.5 + 8, bubbleTop + pH * 0.5);
+
+    // --- centre: played cards between the bubble zone and the "tocca a te" pill
+    const z0 = bubbleTop + 62;                     // room for a two-line bubble
+    const z1 = handY - BH * 0.5 - 50;              // top of the turn pill
+    const ts = clamp((z1 - z0) / (BH * 1.62), 0.7, 0.88);
+    const ty = (z0 + z1) / 2;
+    const deckX = safe.l + 14 + dw / 2;
+    const trumpOff = dw * 0.92;                    // ~77% of the briscola shows: suit and value readable
+    const trumpRight = deckX + trumpOff + dh / 2;
+    const pileLeft = pileX - BW * ps * 0.62;
+    const tx = clamp((trumpRight + pileLeft) / 2, W * 0.5, W * 0.62);
     L = {
-      handY, z0, z1, ty, ds, ps, os, ts, dw, dh,
-      tx: W * 0.55,
+      handY, z0, z1, ty, ds, ps, os, ts, dw, dh, tx,
       deck: { x: deckX, y: ty - dh * 0.06, r: -2, s: ds },
-      trump: { x: deckX + dw * 0.64, y: ty - dh * 0.02, r: 87, s: ds },
+      trump: { x: deckX + trumpOff, y: ty - dh * 0.02, r: 88, s: ds },
       pile: [
-        { x: pileX, y: z1 - (z1 - z0) * 0.10, r: -5, s: ps },
-        { x: pileX + 2, y: z0 + (z1 - z0) * 0.14, r: 6, s: ps }
+        { x: pileX, y: pile0Y, r: -5, s: ps },
+        { x: pileX + 2, y: pile1Y, r: 6, s: ps }
       ],
-      oppY: safe.t + 50,
-      oppX: W * 0.6
+      oppY, oppX
     };
-    // opponent's hand sits centred in the free space between the name plate and the menu button
-    const hud = $('#hud-opp').getBoundingClientRect(), menu = $('#btn-menu').getBoundingClientRect();
-    if (hud.width && menu.width) {
-      const a = hud.right - r.left + 6, b = menu.left - r.left - 6;
-      const span = BW * os * (1 + 0.62 * 2) + 8;
-      L.oppX = b - a >= span ? (a + b) / 2 : a + span / 2;
-    }
     // HUD bits positioned from the layout
     const dc = $('#deck-count');
-    dc.style.transform = `translate(${Math.round(deckX - dw / 2 - 2)}px, ${Math.round(L.deck.y + dh / 2 + 12)}px)`;
+    const dcY = Math.round(L.deck.y + dh / 2 + 12);
+    dc.style.transform = `translate(${Math.round(deckX - dw / 2 - 2)}px, ${dcY}px)`;
+    const sb = $('#scoreboard');
+    sb.style.left = Math.round(deckX - dw / 2 - 2) + 'px';
+    sb.style.top = Math.round(Math.min(dcY + 40, handY - BH * 0.5 - 24 - sb.offsetHeight)) + 'px';
     $('#turn-pill').style.top = Math.round(handY - BH / 2 - 44) + 'px';
   }
 
@@ -291,6 +331,7 @@
     $('#turn-pill').classList.remove('show');
     $('#count-layer').classList.remove('show');
     $('#hud-opp').classList.remove('thinking');
+    $('#scoreboard').classList.remove('on');
   }
 
   function setOpponentHud(level) {
@@ -300,6 +341,23 @@
     av.querySelector('img').src = artSrc(o.img);
     $('#opp-name').textContent = o.name;
     const b = $('#opp-badge'); b.className = 'badge lv-' + level; b.textContent = o.label;
+    $('#sb-opp-name').textContent = o.name;
+    $('#scoreboard').classList.toggle('on', !!o.score);
+    updateScore(true);
+  }
+
+  // live score (Facile / Normale only): bumps the number of whoever just took the trick
+  function updateScore(reset, who) {
+    const els = [$('#sb-me'), $('#sb-opp')];
+    els.forEach((el, i) => {
+      const v = reset || !G ? 0 : G.state.points[i];
+      if (el.textContent === String(v)) return;
+      el.textContent = v;
+      if (!reset && i === who) {
+        const row = el.parentNode;
+        row.classList.remove('bump'); void row.offsetWidth; row.classList.add('bump');
+      }
+    });
   }
 
   function updateDeckCount() {
@@ -459,7 +517,7 @@
     const k = list.findIndex((s) => s.id === id);
     const sp = list.splice(k, 1)[0];
     if (player === 0) sp.el.classList.remove('playable', 'pressed');
-    const rot = rand(-10, 10);
+    const rot = rand(-8, 8);
     sp.tableRot = rot; sp.owner = player;
     const res = E.playCard(G.state, player, id);
     G.table.push(sp);
@@ -499,6 +557,7 @@
     G.table = [];
     pile.count(pile.n + 2);
     SFX.play('place');
+    if (OPPONENTS[G.level].score) updateScore(false, w);
 
     // draws: winner first
     const draws = [];
@@ -545,7 +604,6 @@
 
   /* ---------------- speech bubble ---------------- */
   let bubbleTimer = 0, bubbleUntil = 0;
-  const bubble = $('#bubble');
   function bubbleBusy() { return Date.now() < bubbleUntil; }
   function showBubble(text, ms) {
     clearTimeout(bubbleTimer);
@@ -705,7 +763,7 @@
       const blob = await SHARE.render({
         outcome: r.outcome, name: o.name, levelLabel: o.label, level: G.level, me: r.me, opp: r.opp,
         portrait: 'assets/art/' + o.img + '.jpg', table: tableSrc(), logo: 'assets/art/logo_white.png',
-        cards: [cardSrc('denari_1'), cardSrc('coppe_3'), cardSrc('spade_1')]
+        title: titleSrc(), cards: ACES.map(cardSrc)
       });
       window.__lastShareBlob = blob;
       const text = r.outcome === 'win' ? 'Ho battuto ' + o.name + ' a Briscola Ternana (' + r.me + ' a ' + r.opp + ')'
@@ -750,8 +808,9 @@
     renderSoundBtn();
   }
 
+  // the four aces fanned behind the title
   const FAN = [
-    { a: -34, x: -78, y: 6 }, { a: -17, x: -40, y: -10 }, { a: 0, x: 0, y: -16 }, { a: 17, x: 40, y: -10 }, { a: 34, x: 78, y: 6 }
+    { a: -30, x: -72, y: 4 }, { a: -10, x: -25, y: -12 }, { a: 10, x: 25, y: -12 }, { a: 30, x: 72, y: 4 }
   ];
   function animateHomeFan() {
     document.querySelectorAll('.fan-card').forEach((im, i) => {
@@ -842,7 +901,7 @@
     SFX.setMusic(store.music);
     wire();
     computeLayout();
-    const list = E.CARDS.map((c) => cardSrc(c.id)).concat([cardSrc('back'), tableSrc(), 'assets/art/tavolo.webp', 'assets/art/logo_white.webp'])
+    const list = E.CARDS.map((c) => cardSrc(c.id)).concat([cardSrc('back'), tableSrc(), 'assets/art/tavolo.webp', 'assets/art/logo_white.webp', titleSrc()])
       .concat(LEVELS.map((lv) => artSrc(OPPONENTS[lv].img)));
     const fill = $('#loading-fill');
     const fonts = document.fonts ? Promise.all([document.fonts.load('40px Anton'), document.fonts.load('700 16px Inter'), document.fonts.load('800 16px Inter')]).catch(() => {}) : Promise.resolve();
@@ -864,7 +923,7 @@
     share: () => SHARE.render({
       outcome: G.result.outcome, name: OPPONENTS[G.level].name, levelLabel: OPPONENTS[G.level].label, level: G.level,
       me: G.result.me, opp: G.result.opp, portrait: 'assets/art/' + OPPONENTS[G.level].img + '.jpg', table: tableSrc(),
-      logo: 'assets/art/logo_white.png', cards: [cardSrc('denari_1'), cardSrc('coppe_3'), cardSrc('spade_1')]
+      logo: 'assets/art/logo_white.png', title: titleSrc(), cards: ACES.map(cardSrc)
     }),
     OPPONENTS, LINES, ATG_URL
   };
