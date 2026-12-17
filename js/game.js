@@ -21,31 +21,31 @@
   // vince: l'avversario vince | perde: l'avversario perde | patta: 60 a 60
   const LINES = {
     facile: {
-      inizio:       ['[battuta: inizio partita]'],
-      prendeCarico: ['[battuta: prende un carico]'],
-      perdeCarico:  ['[battuta: perde un carico]'],
-      ultimaMano:   ['[battuta: ultima mano]'],
-      vince:        ['[battuta: vince la partita]'],
-      perde:        ['[battuta: perde la partita]'],
-      patta:        ['[battuta: patta]']
+      inizio: ["Eccoce"],
+      prendeCarico: ["Quisti fanno mucchiu"],
+      perdeCarico: ["Pozzi cecatte"],
+      ultimaMano: ["Prepàrate che mo' te sdrumo pure l'urdime tre!"],
+      vince: ["Vatte a ffà 'na passeggiata a Piediluco a schiaritte l'idee, va'!"],
+      perde: ["C'hai avuto più cculo che anima"],
+      patta: ["Manco a fallo apposta!"]
     },
     normale: {
-      inizio:       ['[battuta: inizio partita]'],
-      prendeCarico: ['[battuta: prende un carico]'],
-      perdeCarico:  ['[battuta: perde un carico]'],
-      ultimaMano:   ['[battuta: ultima mano]'],
-      vince:        ['[battuta: vince la partita]'],
-      perde:        ['[battuta: perde la partita]'],
-      patta:        ['[battuta: patta]']
+      inizio: ["Eccoce"],
+      prendeCarico: ["Quisti fanno mucchiu"],
+      perdeCarico: ["Pozzi cecatte"],
+      ultimaMano: ["Prepàrate che mo' te sdrumo pure l'urdime tre!"],
+      vince: ["Vatte a ffà 'na passeggiata a Piediluco a schiaritte l'idee, va'!"],
+      perde: ["C'hai avuto più cculo che anima"],
+      patta: ["Manco a fallo apposta!"]
     },
     inguastito: {
-      inizio:       ['[battuta: inizio partita]'],
-      prendeCarico: ['[battuta: prende un carico]'],
-      perdeCarico:  ['[battuta: perde un carico]'],
-      ultimaMano:   ['[battuta: ultima mano]'],
-      vince:        ['[battuta: vince la partita]'],
-      perde:        ['[battuta: perde la partita]'],
-      patta:        ['[battuta: patta]']
+      inizio: ["Ciao lè"],
+      prendeCarico: ["Te lu si fatto frega come un bambacione"],
+      perdeCarico: ["Non c'ho mancu una lira pe cacciamme n'occhiu"],
+      ultimaMano: ["Occhio che mo' te sfilo pure le mutanne!"],
+      vince: ["Vattene a giocà a bocce, che è mejo!"],
+      perde: ["Te sei sarvato perché stavo a cchiacchierà"],
+      patta: ["T'è annata bene che non mè scappata nemmanco na briscola"]
     }
   };
 
