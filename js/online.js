@@ -12,7 +12,7 @@
   'use strict';
 
   // Indirizzo del server: si puo' cambiare per le prove con ?server=... (resta salvato)
-  const DEFAULT_SERVER = 'https://briscola-ternana.averageternanoguy.workers.dev';
+  const DEFAULT_SERVER = 'https://briscola-ternana.fpetroni23.workers.dev';
   let SERVER = DEFAULT_SERVER;
   try {
     const q = new URLSearchParams(location.search).get('server');
