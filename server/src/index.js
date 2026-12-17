@@ -18,7 +18,7 @@ const TAUNT_MS = 5000;        // attesa minima tra due battute
 const TAUNTS = 8;
 const ROOM_TTL_MS = 20 * 60000; // un tavolo senza nessuno collegato si chiude dopo 20 minuti
 const QUEUE_MS = 60000;       // la coda pubblica aspetta al massimo un minuto
-const ICONS = ['thyrus', 'pressa', 'pampepato', 'cascata', 'lancia', 'fontana', 'ciriole', 'acciaieria', 'valentino', 'e45'];
+const ICONS = ['thyrus', 'pressa', 'pampepato', 'cascata', 'lancia', 'fontana', 'ciriole', 'acciaieria', 'valentino', 'api'];
 
 /* ---------------- helpers ---------------- */
 function randomCode() {
@@ -175,11 +175,11 @@ export class Room extends DurableObject {
     pl.connected = true; pl.awayAt = 0; pl.name = me.name; pl.icon = me.icon;
     this.d.touched = Date.now();
 
+    // il nuovo socket riceve subito chi c'e' al tavolo, poi l'eventuale partita
+    this.sendRoom();
     let started = false;
     if (this.d.phase === 'waiting' && this.d.players.length === 2) { this.startGame(); started = true; }
     await this.save();
-    // il nuovo socket riceve il suo stato appena aperto
-    this.sendRoom();
     if (!started) {
       if (this.d.phase !== 'waiting') this.sendSync(seat, pair[1]);
       if (wasAway && this.d.phase === 'playing') this.toSeat(1 - seat, { t: 'back' });
@@ -292,7 +292,10 @@ export class Room extends DurableObject {
     this.sendRoom();
   }
 
-  async webSocketClose(ws) { await this.dropped(ws); }
+  async webSocketClose(ws, code) {
+    try { ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye'); } catch (e) { /* gia' chiuso */ }
+    await this.dropped(ws);
+  }
   async webSocketError(ws) { await this.dropped(ws); }
   async dropped(ws) {
     if (!this.d) return;
@@ -378,7 +381,7 @@ export class Lobby extends DurableObject {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
   async webSocketMessage(ws, raw) { if (raw === '{"t":"ping"}') send(ws, { t: 'pong' }); }
-  async webSocketClose() { /* niente da fare: la coda si legge dai socket aperti */ }
+  async webSocketClose(ws, code) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye'); } catch (e) { /* */ } }
   async alarm() {
     const now = Date.now();
     let next = 0;
