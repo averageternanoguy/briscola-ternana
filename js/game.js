@@ -67,11 +67,11 @@
 
   /* ---------------- persistence ---------------- */
   const STORE_KEY = 'briscolaTernana.v1';
-  const defaults = () => ({ sound: true, music: false, level: 'normale', stats: { facile: { w: 0, l: 0, d: 0 }, normale: { w: 0, l: 0, d: 0 }, inguastito: { w: 0, l: 0, d: 0 } }, streak: 0, best: 0 });
+  const defaults = () => ({ sound: true, music: false, level: 'normale', stats: { facile: { w: 0, l: 0, d: 0 }, normale: { w: 0, l: 0, d: 0 }, inguastito: { w: 0, l: 0, d: 0 } }, streak: 0, best: 0, online: { name: '', icon: '', w: 0, l: 0, d: 0, streak: 0, best: 0 }, pid: '' });
   let store = defaults();
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-    if (raw) { store = Object.assign(defaults(), raw); store.stats = Object.assign(defaults().stats, raw.stats || {}); }
+    if (raw) { store = Object.assign(defaults(), raw); store.stats = Object.assign(defaults().stats, raw.stats || {}); store.online = Object.assign(defaults().online, raw.online || {}); }
   } catch (e) { /* private mode */ }
   TR.ensure(store);
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* ignore */ } };
@@ -192,6 +192,9 @@
     sb.style.left = Math.round(deckX - dw / 2 - 2) + 'px';
     sb.style.top = Math.round(Math.min(dcY + 40, handY - BH * 0.5 - 24 - sb.offsetHeight)) + 'px';
     $('#turn-pill').style.top = Math.round(handY - BH / 2 - 44) + 'px';
+    const bt = Math.round(handY - BH / 2 - 64);
+    $('#btn-batt').style.top = bt + 'px';
+    $('#my-bubble').style.top = (bt - 58) + 'px';
   }
 
   function handPose(i, n) {
@@ -336,6 +339,18 @@
   }
 
   function setOpponentHud(level) {
+    $('#hud-opp').classList.toggle('is-online', level === 'online');
+    gameEl.classList.toggle('online', level === 'online');
+    if (level === 'online') {
+      const opp = G && G.online ? G.online.opp : { name: '?' };
+      paintPic($('#opp-pic'), opp);
+      $('#opp-name').textContent = opp.name;
+      const b = $('#opp-badge'); b.className = 'badge'; b.textContent = 'Online';
+      $('#sb-opp-name').textContent = opp.name;
+      $('#scoreboard').classList.add('on');
+      updateScore(true);
+      return;
+    }
     const o = OPPONENTS[level];
     const av = $('#opp-avatar');
     av.className = 'avatar lv-' + level;
@@ -514,14 +529,17 @@
   }
 
   /* ---------------- playing a card ---------------- */
-  async function doPlay(player, id, my) {
+  async function doPlay(player, id, my, net) {
     const list = player === 0 ? G.hand : G.opp;
-    const k = list.findIndex((s) => s.id === id);
+    let k = list.findIndex((s) => s.id === id);
+    if (k < 0 && player === 1) k = Math.max(0, list.findIndex((s) => s.id === 'x'));
     const sp = list.splice(k, 1)[0];
     if (player === 0) sp.el.classList.remove('playable', 'pressed');
     const rot = rand(-8, 8);
     sp.tableRot = rot; sp.owner = player;
-    const res = E.playCard(G.state, player, id);
+    let res;
+    if (net) { res = net.res; G.state = net.state; if (player === 1) { sp.id = id; } }
+    else res = E.playCard(G.state, player, id);
     G.table.push(sp);
     SFX.play(player === 0 ? 'flick' : 'slide');
     const fly = sp.to(Object.assign(tablePose(player, rot), { z: 20 + G.table.length }), { dur: 520, lift: 0.14, flip: true, flipSound: false });
@@ -559,8 +577,8 @@
     G.table = [];
     pile.count(pile.n + 2);
     SFX.play('place');
-    if (OPPONENTS[G.level].score) updateScore(false, w);
-    trophies(TR.onTrick(G.tr, res, G.state));
+    if (G.online || OPPONENTS[G.level].score) updateScore(false, w);
+    if (G.tr) trophies(TR.onTrick(G.tr, res, G.state));
 
     // draws: winner first
     const draws = [];
@@ -643,7 +661,7 @@
     await wait(600, my);
     const layer = $('#count-layer');
     const plates = [$('#count-me'), $('#count-opp')];
-    plates[1].querySelector('.cp-name').textContent = OPPONENTS[G.level].name;
+    plates[1].querySelector('.cp-name').textContent = G.online ? G.online.opp.name : OPPONENTS[G.level].name;
     plates.forEach((p) => { p.querySelector('.cp-num').textContent = '0'; });
     const cs = 0.44;
     const cw = BW * cs, ch = BH * cs;
@@ -699,6 +717,7 @@
 
   /* ---------------- result ---------------- */
   function finishMatch() {
+    if (G.online) { finishOnline(); return; }
     const sc = E.score(G.state);
     const me = sc.points[0], opp = sc.points[1];
     const outcome = sc.draw ? 'draw' : (sc.winner === 0 ? 'win' : 'lose');
@@ -769,6 +788,15 @@
   }
 
   function renderResult() {
+    const isOn = !!G.online;
+    $('#res-avatar').hidden = isOn; $('#res-pic').hidden = !isOn;
+    $('#btn-share').hidden = isOn;
+    $('#btn-share').parentNode.classList.toggle('single', isOn);
+    $('#btn-rematch').disabled = false;
+    $('#btn-change').textContent = isOn ? 'Esci' : 'Cambia avversario';
+    $('#btn-rematch').classList.remove('waiting', 'wants');
+    $('#btn-rematch').querySelector('span').textContent = 'RIVINCITA';
+    if (isOn) { renderOnlineResult(); return; }
     const r = G.result, o = OPPONENTS[G.level];
     const t = $('#res-title');
     t.textContent = r.outcome === 'win' ? 'HAI VINTO' : r.outcome === 'lose' ? 'HAI PERSO' : 'PATTA';
@@ -899,6 +927,7 @@
   function closeModal(id) { $('#' + id).classList.remove('open'); }
 
   function quitToHome() {
+    netClose(true);
     token++; G = null; paused = false; choose = null; localSpeed = 1;
     closeModal('menu');
     clearBoard();
@@ -916,15 +945,21 @@
     $('#trofei').addEventListener('click', (e) => { if (e.target.id === 'trofei') closeModal('trofei'); });
     $('#rules').addEventListener('click', (e) => { if (e.target.id === 'rules') closeModal('rules'); });
     $('#btn-sound-home').addEventListener('click', () => { setSound(!store.sound); SFX.play('tap'); });
-    $('#btn-menu').addEventListener('click', () => { paused = true; SFX.play('tap'); openModal('menu'); });
+    $('#btn-menu').addEventListener('click', () => {
+      const on = !!(G && G.online);
+      if (!on) paused = true;
+      $('#m-quit').textContent = on ? 'Abbandona (perdi a tavolino)' : 'Abbandona la partita';
+      SFX.play('tap'); openModal('menu');
+    });
     $('#m-resume').addEventListener('click', () => { closeModal('menu'); paused = false; });
     $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') { closeModal('menu'); paused = false; } });
     $('#m-sound').addEventListener('click', () => setSound(!store.sound));
     $('#m-music').addEventListener('click', () => setMusic(!store.music));
     $('#m-rules').addEventListener('click', () => openModal('rules'));
     $('#m-quit').addEventListener('click', quitToHome);
-    $('#btn-rematch').addEventListener('click', () => { SFX.play('tap'); startMatch(G ? G.level : store.level); });
+    $('#btn-rematch').addEventListener('click', () => { SFX.play('tap'); if (G && G.online) askRematch(); else startMatch(G ? G.level : store.level); });
     $('#btn-change').addEventListener('click', () => { SFX.play('tap'); quitToHome(); });
+    wireOnline();
     $('#btn-share').addEventListener('click', shareResult);
 
     // audio unlock on first gesture (and again if the context gets suspended)
@@ -954,6 +989,468 @@
     G.piles.forEach((p, i) => { p.set(Object.assign({}, L.pile[i], { z: 12 })); p.count(p.n); });
   }
 
+  /* =====================================================================
+   * ONLINE: tavolo privato, coda pubblica, partita contro un'altra persona.
+   * Il server tiene il mazzo e le regole; qui si anima quello che manda.
+   * ===================================================================== */
+  const NET = window.BriscolaNet;
+  // Battute online (scelte da Federico): l'ordine conta, il server manda il numero
+  const TAUNTS = ['Ciao lè', 'Daje!', 'Pozzi fa bau', "C'hai più culo che anima", 'Quisti fanno mucchiu', 'Pozzi arde', 'Te lu si fatto frega come un bambacione', "Do' vai, pe' tetti?"];
+  const TAUNT_MS = 5000;
+  // Icone del profilo: arrivano col generatore. Finche' la lista e' vuota si usa l'iniziale del nome.
+  const ICONS = [];  // es. { id: 'thyrus', src: 'assets/icone/thyrus.webp' }
+  const PIC_COLORS = ['#2E7759', '#C53417', '#3b6fb6', '#8a5a2b', '#7a3fa0', '#c48a12', '#1f7f86', '#b8456b', '#4b5a2a', '#5a5f6b'];
+  const QUEUE_MS = 60000;
+
+  let conn = null;          // collegamento attivo (tavolo o coda)
+  let onMode = null;        // 'room' | 'queue'
+  let room = null;          // { code, opp }
+  let msgQ = [], msgWake = null;
+  let searchTimer = 0, awayTimer = 0, tauntTimer = 0, myBubbleTimer = 0;
+  let joinQuiet = false;
+
+  const hashStr = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+  function meInfo() {
+    if (!store.pid) { store.pid = NET.newPid(); save(); }
+    return { pid: store.pid, name: store.online.name || 'Ternano', icon: store.online.icon || '' };
+  }
+  function paintPic(el, who) {
+    el.classList.add('pic'); el.classList.remove('empty');
+    const ic = ICONS.find((i) => i.id === who.icon);
+    if (ic) { el.innerHTML = '<img alt="" src="' + ic.src + '">'; return; }
+    const name = String(who.name || '?').trim();
+    el.textContent = (name.charAt(0) || '?').toUpperCase();
+    el.style.setProperty('--pc', PIC_COLORS[hashStr(name.toLowerCase()) % PIC_COLORS.length]);
+  }
+  const oppInfo = () => (room && room.opp) || (G && G.online && G.online.opp) || { name: 'Avversario', icon: '' };
+
+  /* ---------- profilo ---------- */
+  let profileThen = null;
+  function openProfile(then) {
+    profileThen = then || null;
+    $('#pf-name').value = store.online.name || '';
+    const grid = $('#pf-icons');
+    grid.innerHTML = '';
+    grid.hidden = !ICONS.length; grid.previousElementSibling.hidden = !ICONS.length;
+    ICONS.forEach((ic) => {
+      const b = document.createElement('button');
+      b.className = 'pic'; b.setAttribute('role', 'radio'); b.dataset.icon = ic.id;
+      b.setAttribute('aria-checked', String(store.online.icon === ic.id));
+      b.innerHTML = '<img alt="" src="' + ic.src + '">';
+      b.addEventListener('click', () => { grid.querySelectorAll('.pic').forEach((x) => x.setAttribute('aria-checked', String(x === b))); });
+      grid.appendChild(b);
+    });
+    openModal('profile');
+    setTimeout(() => $('#pf-name').focus(), 250);
+  }
+  function saveProfile() {
+    const name = $('#pf-name').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+    if (!name) { toast('Scrivi un nome'); $('#pf-name').focus(); return; }
+    const sel = $('#pf-icons [aria-checked="true"]');
+    store.online.name = name;
+    if (sel) store.online.icon = sel.dataset.icon;
+    else if (!store.online.icon && ICONS.length) store.online.icon = ICONS[hashStr(name) % ICONS.length].id;
+    save();
+    $('#pf-name').blur();
+    closeModal('profile');
+    renderOnline();
+    const t = profileThen; profileThen = null;
+    if (t) t();
+  }
+
+  /* ---------- schermate ---------- */
+  function renderOnline() {
+    const me = meInfo();
+    paintPic($('#on-pic'), me);
+    $('#on-name').textContent = me.name;
+    const st = store.online, n = st.w + st.l + st.d;
+    $('#on-stats').textContent = n ? 'Online: ' + st.w + ' vinte · ' + st.l + ' perse' + (st.best > 1 ? ' · record ' + st.best + ' di fila' : '') : 'Le partite online contano anche per i trofei online.';
+  }
+  function goOnline(then) {
+    const go = () => { renderOnline(); show('online'); if (then) then(); };
+    if (!store.online.name) openProfile(go); else go();
+  }
+  function backFromOnline() {
+    netClose(true);
+    if (current === 'online') { renderHome(); show('home'); return; }
+    renderOnline(); show('online');
+  }
+
+  function netClose(leave) {
+    clearInterval(searchTimer); searchTimer = 0;
+    if (conn) {
+      if (leave && onMode === 'room') conn.send({ t: 'leave' });
+      const c = conn; conn = null;
+      setTimeout(() => c.close(), leave ? 120 : 0);
+    }
+    onMode = null; room = null; msgQ = [];
+    hideAway(); closeBatt();
+    $('#conn-lost').classList.remove('show');
+    const w = msgWake; msgWake = null; if (w) w();
+  }
+
+  async function createPrivate() {
+    const btns = [$('#on-create'), $('#nf-create')];
+    btns.forEach((b) => { b.disabled = true; });
+    try {
+      const code = await NET.createRoom();
+      enterRoom(code, false);
+    } catch (e) {
+      console.error(e); toast('Server non raggiungibile, riprova tra poco');
+    } finally { btns.forEach((b) => { b.disabled = false; }); }
+  }
+
+  // quiet: resta sulla schermata attuale finche' il server non conferma il tavolo
+  function enterRoom(code, quiet) {
+    netClose(false);
+    code = code.toUpperCase();
+    onMode = 'room';
+    room = { code, opp: null };
+    joinQuiet = !!quiet;
+    renderRoom();
+    if (!quiet) show('room');
+    conn = NET.room(code, meInfo(), onMsg);
+  }
+  function renderRoom() {
+    if (!room) return;
+    $('#room-code').querySelectorAll('b').forEach((b, i) => { b.textContent = room.code[i] || ''; });
+    const me = meInfo();
+    paintPic($('#room-me-pic'), me); $('#room-me-name').textContent = me.name;
+    const o = room.opp, op = $('#room-opp-pic');
+    if (o) {
+      paintPic(op, o); $('#room-opp-name').textContent = o.name; $('#room-opp-name').style.opacity = 1;
+      $('#room-opp-st').className = 'st ok'; $('#room-opp-st').textContent = 'Entrato';
+    } else {
+      op.className = 'pic empty'; op.textContent = '?'; op.style.removeProperty('--pc');
+      $('#room-opp-name').textContent = 'Avversario'; $('#room-opp-name').style.opacity = .55;
+      $('#room-opp-st').className = 'st wait'; $('#room-opp-st').innerHTML = 'Aspetto<span class="dots"><i></i><i></i><i></i></span>';
+    }
+  }
+  function roomLink() { return location.origin + location.pathname + '?t=' + room.code; }
+  function shareWhatsApp() {
+    if (!room) return;
+    const text = 'Giochiamo a Briscola Ternana? Entra al mio tavolo: ' + roomLink() + ' (codice ' + room.code + ')';
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  }
+  async function copyLink() {
+    if (!room) return;
+    try { await navigator.clipboard.writeText(roomLink()); toast('Link copiato'); }
+    catch (e) { toast(roomLink()); }
+  }
+
+  /* ---------- entra con codice ---------- */
+  function openJoin() {
+    $('#join-input').value = '';
+    renderJoin();
+    show('join');
+    setTimeout(() => $('#join-input').focus(), 350);
+  }
+  function renderJoin() {
+    const inp = $('#join-input');
+    const v = inp.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    if (inp.value !== v) inp.value = v;
+    $('#join-code').querySelectorAll('b').forEach((b, i) => { b.textContent = v[i] || ''; b.classList.toggle('cur', i === v.length); });
+    $('#join-go').disabled = v.length !== 4;
+  }
+  function doJoin() {
+    const v = $('#join-input').value;
+    if (v.length !== 4) return;
+    $('#join-input').blur();
+    $('#join-go').disabled = true;
+    enterRoom(v, true);
+  }
+
+  /* ---------- coda pubblica ---------- */
+  function startSearch() {
+    netClose(false);
+    onMode = 'queue';
+    show('search');
+    const t0 = Date.now(), arc = $('#search-arc'), left = $('#search-left');
+    const tick = () => {
+      const ms = Math.max(0, QUEUE_MS - (Date.now() - t0));
+      const s = Math.ceil(ms / 1000);
+      left.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      arc.style.strokeDashoffset = (747.7 * (1 - ms / QUEUE_MS)).toFixed(1);
+      if (ms <= 0) notFound();
+    };
+    tick();
+    searchTimer = setInterval(tick, 250);
+    conn = NET.queue(meInfo(), onMsg);
+  }
+  function notFound() {
+    netClose(false);
+    show('notfound');
+    SFX.play('lose');
+  }
+
+  /* ---------- messaggi dal server ---------- */
+  function onMsg(m) {
+    switch (m.t) {
+      case 'net':
+        if (m.status === 'open') $('#conn-lost').classList.remove('show');
+        else if (m.status === 'lost' && G && G.online && current === 'game') $('#conn-lost').classList.add('show');
+        else if (m.status === 'closed' && onMode === 'room' && conn && !G) { /* chiuso dal server */ }
+        return;
+      case 'error':
+        if (m.code === 'badmove') return;
+        if (onMode === 'room') {
+          toast(m.code === 'full' ? 'Il tavolo è già pieno' : 'Tavolo non trovato: controlla il codice');
+          netClose(false);
+          if (current === 'join') { $('#join-go').disabled = false; setTimeout(() => $('#join-input').focus(), 100); }
+          else if (current !== 'online') { renderOnline(); show('online'); }
+        }
+        return;
+      case 'queued': return;
+      case 'matched': { clearInterval(searchTimer); searchTimer = 0; const c = conn; conn = null; if (c) c.close(); enterRoom(m.code, true); return; }
+      case 'timeout': if (onMode === 'queue') notFound(); return;
+      case 'room':
+        if (!room) return;
+        room.opp = m.opp;
+        if (G && G.online && m.opp) {
+          G.online.opp = m.opp;
+          if (current === 'game') { paintPic($('#opp-pic'), m.opp); $('#opp-name').textContent = m.opp.name; $('#sb-opp-name').textContent = m.opp.name; }
+        }
+        renderRoom();
+        if (joinQuiet && m.phase === 'waiting') { joinQuiet = false; show('room'); }
+        return;
+      case 'start': joinQuiet = false; startOnline(m.state); return;
+      case 'played': msgQ.push(m); wakeLoop(); return;
+      case 'sync': handleSync(m); return;
+      case 'taunt': if (G && G.online && TAUNTS[m.n]) { showBubble(TAUNTS[m.n], 2800); SFX.play('tap'); } return;
+      case 'away': showAway(m.ms); return;
+      case 'back': hideAway(); toast(oppInfo().name + ' è rientrato'); return;
+      case 'end': if (G && G.online) { hideAway(); token++; wakeLoop(); finishOnline(m.result); } return;
+      case 'rematch':
+        if (current === 'result') {
+          $('#res-sub').textContent = oppInfo().name + ' vuole la rivincita!';
+          if (!$('#btn-rematch').classList.contains('waiting')) $('#btn-rematch').classList.add('wants');
+        }
+        return;
+      case 'left':
+        if (room && room.opp) room.opp.left = true;
+        if (current === 'result') {
+          $('#res-sub').textContent = oppInfo().name + ' se n\'è andato.';
+          const b = $('#btn-rematch'); b.disabled = true; b.classList.remove('wants', 'waiting');
+        }
+        return;
+    }
+  }
+  function wakeLoop() { const w = msgWake; msgWake = null; if (w) w(); }
+  function nextPlayed(my) {
+    return new Promise((resolve, reject) => {
+      const tick = () => {
+        if (my !== token) { reject(ABORT); return; }
+        const i = msgQ.findIndex((x) => x.t === 'played');
+        if (i >= 0) { resolve(msgQ.splice(i, 1)[0]); return; }
+        msgWake = tick;
+      };
+      tick();
+    });
+  }
+
+  /* ---------- partita ---------- */
+  function newOnlineG(state, my) {
+    clearBoard();
+    const prev = G && G.online ? G.online : { opp: oppInfo() };
+    G = {
+      level: 'online', online: prev, state, my,
+      hand: [], opp: [], table: [],
+      deck: new Stack(cardSrc('back')),
+      piles: [new Stack(cardSrc('back')), new Stack(cardSrc('back'))],
+      trump: null, lastLine: -9, result: null, tr: null
+    };
+    G.online.opp = oppInfo();
+    G.online.waitMine = false;
+    setOpponentHud('online');
+    show('game');
+    computeLayout();
+    G.deck.set(Object.assign({}, L.deck, { z: 10 }));
+    G.piles.forEach((p, i) => { p.set(Object.assign({}, L.pile[i], { z: 12 })); p.count(0); });
+  }
+  async function startOnline(state) {
+    token++;
+    const my = token;
+    paused = false; localSpeed = 1;
+    hideAway(); closeBatt();
+    closeModal('menu');
+    msgQ = msgQ.filter((x) => x.t !== 'played');
+    newOnlineG(state, my);
+    $('#btn-batt').classList.remove('cool');
+    $('#deck-count').classList.add('hidden');
+    try {
+      await deal(my);
+      await onlineLoop(my);
+    } catch (e) { if (e !== ABORT) console.error(e); }
+  }
+  async function onlineLoop(my) {
+    while (!G.state.over) {
+      check(my);
+      if (G.state.turn === 0) {
+        const id = await playerChoice(my);
+        G.online.waitMine = true;
+        if (!conn || !conn.send({ t: 'play', card: id })) $('#conn-lost').classList.add('show');
+      } else {
+        $('#hud-opp').classList.add('thinking');
+      }
+      const m = await nextPlayed(my);
+      $('#hud-opp').classList.remove('thinking');
+      G.online.waitMine = false;
+      await doPlay(m.player, m.card, my, m);
+    }
+  }
+  const sig = (s) => [s.trickNumber, s.turn, s.table.map((t) => t.card).join(), s.hands[0].join(), s.hands[1].length, s.deck.length, s.points.join()].join('|');
+  function handleSync(m) {
+    $('#conn-lost').classList.remove('show');
+    if (m.phase === 'waiting' || !G || !G.online) return;
+    if (m.oppAwayMs != null) showAway(m.oppAwayMs); else hideAway();
+    if (m.phase === 'over' && m.result) {
+      if (G.result) return;
+      if (G.state && G.state.over) return;            // sta contando i punti: arriva da solo al risultato
+      token++; wakeLoop(); finishOnline(m.result);
+      return;
+    }
+    if (m.phase === 'playing' && m.state) {
+      if (sig(G.state) === sig(m.state) && !G.online.waitMine) return;
+      restoreOnline(m.state);
+    }
+  }
+  // ricostruisce il tavolo all'istante (dopo un rientro)
+  function restoreOnline(state) {
+    token++;
+    const my = token;
+    wakeLoop();
+    msgQ = msgQ.filter((x) => x.t !== 'played');
+    newOnlineG(state, my);
+    const n = state.deck.length;
+    if (n > 0) { G.trump = new Sprite(state.trumpCard, true); G.trump.set(Object.assign({}, L.trump, { z: 9 })); }
+    G.deck.count(Math.max(0, n - 1));
+    updateDeckCount();
+    G.piles.forEach((p, i) => p.count(state.captured[i].length));
+    state.hands[0].forEach((id, i, a) => {
+      const sp = new Sprite(id, true); sp.set(Object.assign(handPose(i, a.length), { z: 30 + i }));
+      sp.el.addEventListener('click', onCardClick); bindPress(sp); G.hand.push(sp);
+    });
+    state.hands[1].forEach((id, i, a) => {
+      const sp = new Sprite(id, false); sp.set(Object.assign(oppPose(i, a.length), { z: 25 + i })); G.opp.push(sp);
+    });
+    state.table.forEach((t, i) => {
+      const sp = new Sprite(t.card, true); sp.owner = t.player; sp.tableRot = 0;
+      sp.set(Object.assign(tablePose(t.player, 0), { z: 21 + i })); G.table.push(sp);
+    });
+    updateScore(false, -1);
+    onlineLoop(my).catch((e) => { if (e !== ABORT) console.error(e); });
+  }
+
+  function finishOnline(forced) {
+    if (!G || !G.online || G.result) return;
+    hideAway(); closeBatt();
+    $('#conn-lost').classList.remove('show');
+    $('#count-layer').classList.remove('show');
+    let outcome, pts;
+    if (forced) { outcome = forced.winner === 0 ? 'win' : forced.winner === 1 ? 'lose' : 'draw'; pts = forced.points || G.state.points; }
+    else { const sc = E.score(G.state); outcome = sc.draw ? 'draw' : (sc.winner === 0 ? 'win' : 'lose'); pts = sc.points; }
+    G.result = { outcome, me: pts[0], opp: pts[1], reason: forced ? forced.reason : 'normal' };
+    const st = store.online;
+    if (outcome === 'win') { st.w++; st.streak++; st.best = Math.max(st.best, st.streak); }
+    else if (outcome === 'lose') { st.l++; st.streak = 0; }
+    else st.d++;
+    save();
+    renderResult();
+    show('result');
+    SFX.play(outcome === 'win' ? 'win' : outcome === 'lose' ? 'lose' : 'draw');
+    if (outcome === 'win') confetti();
+  }
+  function renderOnlineResult() {
+    const r = G.result, o = oppInfo();
+    const t = $('#res-title');
+    t.textContent = r.outcome === 'win' ? 'HAI VINTO' : r.outcome === 'lose' ? 'HAI PERSO' : 'PATTA';
+    t.className = 'result-title' + (r.outcome === 'win' ? ' win' : '');
+    $('#res-me').textContent = r.me;
+    $('#res-opp').textContent = r.opp;
+    $('#res-opp-name').textContent = o.name;
+    paintPic($('#res-pic'), o);
+    const rb = $('#res-bubble'); rb.classList.remove('show'); rb.querySelector('span').textContent = '';
+    const st = store.online;
+    let sub;
+    if (r.reason === 'forfeit') sub = r.outcome === 'win' ? o.name + ' non è rientrato: vinci a tavolino.' : 'Non sei rientrato in tempo: persa a tavolino.';
+    else if (r.reason === 'left') sub = r.outcome === 'win' ? o.name + ' ha abbandonato: vinci a tavolino.' : 'Hai abbandonato la partita.';
+    else if (r.outcome === 'win') sub = st.streak > 1 ? 'Serie di ' + st.streak + ' vittorie online di fila!' : 'Hai battuto ' + o.name + '.';
+    else if (r.outcome === 'lose') sub = 'Ti sono mancati ' + (61 - r.me) + (61 - r.me === 1 ? ' punto' : ' punti') + '.';
+    else sub = '60 a 60: tutto da rifare.';
+    $('#res-sub').textContent = sub;
+    const gone = r.reason !== 'normal' || !conn || (room && room.opp && room.opp.left);
+    $('#btn-rematch').disabled = !!gone;
+  }
+  function askRematch() {
+    if (!conn || !conn.send({ t: 'rematch' })) { toast('Connessione persa'); return; }
+    const b = $('#btn-rematch');
+    b.classList.remove('wants'); b.classList.add('waiting');
+    b.querySelector('span').textContent = 'ASPETTO…';
+  }
+
+  /* ---------- scollegato ---------- */
+  function showAway(ms) {
+    const o = oppInfo();
+    paintPic($('#away-pic'), o);
+    $('#away-title').textContent = String(o.name).toUpperCase() + " S'È SCOLLEGATO";
+    const end = Date.now() + ms, el = $('#away-count');
+    clearInterval(awayTimer);
+    const tick = () => { const s = Math.max(0, Math.ceil((end - Date.now()) / 1000)); el.textContent = '0:' + String(s).padStart(2, '0'); };
+    tick(); awayTimer = setInterval(tick, 250);
+    $('#away').classList.add('open');
+  }
+  function hideAway() { clearInterval(awayTimer); $('#away').classList.remove('open'); }
+
+  /* ---------- battute ---------- */
+  function openBatt() { if (G && G.online && !$('#btn-batt').classList.contains('cool')) { gameEl.classList.add('batt-open'); SFX.play('tap'); } }
+  function closeBatt() { gameEl.classList.remove('batt-open'); }
+  function sendTaunt(n) {
+    closeBatt();
+    if (!conn || !conn.send({ t: 'taunt', n })) { toast('Connessione persa'); return; }
+    const mb = $('#my-bubble');
+    mb.textContent = TAUNTS[n];
+    mb.classList.add('show');
+    clearTimeout(myBubbleTimer); myBubbleTimer = setTimeout(() => mb.classList.remove('show'), 2600);
+    const b = $('#btn-batt');
+    b.classList.remove('cool'); void b.offsetWidth; b.classList.add('cool');
+    clearTimeout(tauntTimer); tauntTimer = setTimeout(() => b.classList.remove('cool'), TAUNT_MS);
+  }
+
+  function wireOnline() {
+    $('#btn-online').addEventListener('click', () => { SFX.play('tap'); goOnline(); });
+    document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { SFX.play('tap'); backFromOnline(); }));
+    $('#on-profile').addEventListener('click', () => { SFX.play('tap'); openProfile(); });
+    $('#pf-ok').addEventListener('click', saveProfile);
+    $('#pf-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveProfile(); });
+    $('#profile').addEventListener('click', (e) => { if (e.target.id === 'profile' && store.online.name) closeModal('profile'); });
+    $('#on-create').addEventListener('click', () => { SFX.play('tap'); createPrivate(); });
+    $('#nf-create').addEventListener('click', () => { SFX.play('tap'); createPrivate(); });
+    $('#on-join').addEventListener('click', () => { SFX.play('tap'); openJoin(); });
+    $('#on-search').addEventListener('click', () => { SFX.play('tap'); startSearch(); });
+    $('#nf-retry').addEventListener('click', () => { SFX.play('tap'); startSearch(); });
+    $('#room-wa').addEventListener('click', shareWhatsApp);
+    $('#room-copy').addEventListener('click', copyLink);
+    $('#join-input').addEventListener('input', renderJoin);
+    $('#join-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
+    $('#join-go').addEventListener('click', () => { SFX.play('tap'); doJoin(); });
+    $('#btn-batt').addEventListener('click', openBatt);
+    $('#batt-dim').addEventListener('click', closeBatt);
+    $('#batt-close').addEventListener('click', closeBatt);
+    const grid = $('#batt-grid');
+    TAUNTS.forEach((t, n) => {
+      const b = document.createElement('button'); b.textContent = t;
+      b.addEventListener('click', () => sendTaunt(n));
+      grid.appendChild(b);
+    });
+  }
+  // link d'invito: ?t=CODICE
+  function openInvite() {
+    const code = (new URLSearchParams(location.search).get('t') || '').toUpperCase();
+    if (!/^[A-Z]{4}$/.test(code)) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* */ }
+    goOnline(() => enterRoom(code, true));
+  }
+
   /* ---------------- boot ---------------- */
   async function boot() {
     WEBP = await webpSupport();
@@ -968,6 +1465,7 @@
     await Promise.race([Promise.all([preload(list, (f) => { fill.style.width = Math.round(f * 100) + '%'; }), fonts]), rawSleep(9000)]);
     renderHome();
     show('home');
+    openInvite();
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && !window.__noSW) {
       navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
       // a new version took over: reload once so the new cards/art show at once
@@ -992,7 +1490,8 @@
       me: G.result.me, opp: G.result.opp, portrait: 'assets/art/' + OPPONENTS[G.level].img + '.jpg', table: tableSrc(),
       logo: 'assets/art/logo_white.png', title: titleSrc(), cards: ACES.map(cardSrc)
     }),
-    OPPONENTS, LINES, ATG_URL,
+    OPPONENTS, LINES, ATG_URL, TAUNTS,
+    get online() { return { conn, onMode, room }; },
     trophies: (ids) => trophies(ids), get store() { return store; }, openTrophies: () => { renderTrophies(); openModal('trofei'); }
   };
 

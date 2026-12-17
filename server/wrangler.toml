@@ -1,0 +1,20 @@
+name = "briscola-ternana"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Pagine da cui il gioco puo' collegarsi (separate da virgola)
+[vars]
+ALLOWED_ORIGINS = "https://averageternanoguy.github.io,http://localhost:8765,http://127.0.0.1:8765"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+# Durable Objects su SQLite: disponibili anche nel piano gratuito
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Lobby"]
