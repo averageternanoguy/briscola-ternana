@@ -56,7 +56,7 @@ a { color: inherit; -webkit-touch-callout: none; }
 @supports not (height: 100dvh) { #stage { height: 100vh; width: min(100vw, calc(100vh * 9 / 16)); } }
 #table {
   position: absolute; inset: 0;
-  background: #b8352a url('../assets/art/tavolo.jpg') center / cover no-repeat;
+  background: #b8352a url('../assets/art/tavolo.jpg') 25% center / cover no-repeat;
   background-image: image-set(url('../assets/art/tavolo.webp') type('image/webp'), url('../assets/art/tavolo.jpg') type('image/jpeg'));
 }
 /* subtle lamp light from top-left + vignette: grounds everything in one light */

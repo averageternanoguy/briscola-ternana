@@ -97,12 +97,11 @@ def build_table():
     s = W / src.width
     # The coaster is cut by the left edge of the photo and, on 19.5:9 / 20:9 phones, the
     # background (cover, centred) crops a further ~5% of the width on each side. So the
-    # brand goes in the middle of the part of the cork that phones actually show:
-    # horizontally between x = 0.09*w (crop line) and the coaster's right rim, nudged
-    # towards the real centre so it doesn't crowd the rim on full 9:16 screens.
+    # brand size is limited to the part of the cork that phones actually show.
     vis_l, vis_r = src.width * 0.09, ccx + cr
-    d_raw = min(cr * 0.75, (vis_r - vis_l) * 0.80)
-    icx = vis_l + (vis_r - vis_l) * 0.42
+    d_raw = cr * 0.66
+    # Federico (17/12): the brand must sit on the coaster's real centre
+    icx = ccx
     cx, cy, rad = icx * s, ccy * s, cr * s
     d = int(round(d_raw * s))
     m, _ = icon_mask(d)
