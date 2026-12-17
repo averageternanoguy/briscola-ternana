@@ -9,7 +9,8 @@ let chromium;
 try { chromium = require('playwright').chromium; } catch (e) { chromium = require('/opt/node22/lib/node_modules/playwright').chromium; }
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.argv.slice(2).find((a) => !a.startsWith('--')) || '/tmp/bt-online';
-const SERVER = 'http://127.0.0.1:8787';
+const LIVE = process.argv.find((a) => a.startsWith('--live='));
+const SERVER = LIVE ? LIVE.slice(7) : 'http://127.0.0.1:8787';
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const srv = http.createServer((req, res) => {
@@ -25,7 +26,7 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) fails++; };
 
 async function player(browser, name, query) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -46,7 +47,8 @@ const shot = (p, n) => p.page.screenshot({ path: path.join(OUT, n) });
 
 (async () => {
   await new Promise((r) => srv.listen(8765, '127.0.0.1', r));
-  const browser = await chromium.launch();
+  const px = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const browser = await chromium.launch(LIVE && px ? (() => { const u = new URL(px); return { proxy: { server: u.protocol + '//' + u.host, username: decodeURIComponent(u.username), password: decodeURIComponent(u.password), bypass: '127.0.0.1,localhost' } }; })() : {});
   const A = await player(browser, 'Federico');
   await shot(A, '01_home.png');
   await A.page.click('#btn-online');
