@@ -46,8 +46,55 @@
   var BY_ID = {};
   LIST.forEach(function (t) { BY_ID[t.id] = t; });
 
+  // Trofei online: contano anche le partite private; salvati a parte in store.trofeiOn
+  var LIST_ON = [
+    ['oPrima', 'normale', 'Hai giocato la prima partita online'],
+    ['oVittoria', 'normale', 'Hai vinto la prima partita online'],
+    ['oAmico', 'raro', 'Hai giocato con un amico in una partita privata'],
+    ['oTre', 'raro', 'Hai vinto 3 partite online di fila'],
+    ['oDieci', 'superraro', 'Hai vinto 10 partite online'],
+    ['oNovanta', 'superraro', 'Hai vinto online con almeno 90 punti'],
+    ['oVenticinque', 'epico', 'Hai vinto 25 partite online'],
+    ['oCinque', 'epico', 'Hai vinto 5 partite online di fila'],
+    ['oCappotto', 'leggendario', 'Cappotto online: hai vinto 120 a 0'],
+    ['oCento', 'leggendario', 'Hai vinto 100 partite online']
+  ].map(function (a, i) {
+    return { id: a[0], tier: a[1], desc: a[2], img: 'assets/trofei/o' + (i < 9 ? '0' : '') + (i + 1) + '.webp' };
+  });
+  var BY_ID_ON = {};
+  LIST_ON.forEach(function (t) { BY_ID_ON[t.id] = t; });
+
+  // data: { outcome, me, reason, priv, games, wins, streak } (statistiche gia' aggiornate con questa partita)
+  function onEndOnline(data) {
+    var out = [], win = data.outcome === 'win', normal = data.reason === 'normal';
+    if (data.games >= 1) out.push('oPrima');
+    if (win) out.push('oVittoria');
+    if (data.priv) out.push('oAmico');
+    if (win && data.streak >= 3) out.push('oTre');
+    if (data.wins >= 10) out.push('oDieci');
+    if (win && normal && data.me >= 90) out.push('oNovanta');
+    if (data.wins >= 25) out.push('oVenticinque');
+    if (win && data.streak >= 5) out.push('oCinque');
+    if (win && normal && data.me === 120) out.push('oCappotto');
+    if (data.wins >= 100) out.push('oCento');
+    return out;
+  }
+  function unlockOn(store, ids) {
+    if (!store.trofeiOn || typeof store.trofeiOn !== 'object') store.trofeiOn = {};
+    var fresh = [];
+    ids.forEach(function (id) {
+      if (BY_ID_ON[id] && !store.trofeiOn[id] && fresh.indexOf(id) < 0) { store.trofeiOn[id] = Date.now(); fresh.push(id); }
+    });
+    return fresh;
+  }
+  function countOn(store) {
+    if (!store.trofeiOn) return 0;
+    return LIST_ON.filter(function (t) { return store.trofeiOn[t.id]; }).length;
+  }
+
   function ensure(store) {
     if (!store.trofei || typeof store.trofei !== 'object') store.trofei = {};
+    if (!store.trofeiOn || typeof store.trofeiOn !== 'object') store.trofeiOn = {};
     if (!store.tcount || typeof store.tcount !== 'object') store.tcount = {};
     var c = store.tcount;
     if (typeof c.games !== 'number') c.games = 0;
@@ -134,7 +181,7 @@
   var E = (typeof window !== 'undefined' && window.BriscolaEngine) || (typeof require === 'function' ? require('./engine.js') : null);
   function cardOf(id) { return E.card(id); }
 
-  var api = { TIERS: TIERS, TIER_ORDER: TIER_ORDER, LIST: LIST, BY_ID: BY_ID, ensure: ensure, newMatch: newMatch, onTrick: onTrick, onEnd: onEnd, unlock: unlock, count: count };
+  var api = { LIST_ON: LIST_ON, BY_ID_ON: BY_ID_ON, onEndOnline: onEndOnline, unlockOn: unlockOn, countOn: countOn, TIERS: TIERS, TIER_ORDER: TIER_ORDER, LIST: LIST, BY_ID: BY_ID, ensure: ensure, newMatch: newMatch, onTrick: onTrick, onEnd: onEnd, unlock: unlock, count: count };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.BriscolaTrofei = api;
 }());

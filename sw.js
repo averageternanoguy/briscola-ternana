@@ -1,5 +1,5 @@
 /* Briscola Ternana - offline cache (cache-first, versioned). Bump VERSION when assets change. */
-const VERSION = 'bt-v14';
+const VERSION = 'bt-v15';
 const ASSETS = [
   './',
   'index.html',
@@ -53,6 +53,26 @@ const ASSETS = [
   'assets/trofei/t18.webp',
   'assets/trofei/t19.webp',
   'assets/trofei/t20.webp',
+  'assets/trofei/o01.webp',
+  'assets/trofei/o02.webp',
+  'assets/trofei/o03.webp',
+  'assets/trofei/o04.webp',
+  'assets/trofei/o05.webp',
+  'assets/trofei/o06.webp',
+  'assets/trofei/o07.webp',
+  'assets/trofei/o08.webp',
+  'assets/trofei/o09.webp',
+  'assets/trofei/o10.webp',
+  'assets/icone/thyrus.webp',
+  'assets/icone/pressa.webp',
+  'assets/icone/pampepato.webp',
+  'assets/icone/cascata.webp',
+  'assets/icone/lancia.webp',
+  'assets/icone/fontana.webp',
+  'assets/icone/ciriole.webp',
+  'assets/icone/acciaieria.webp',
+  'assets/icone/valentino.webp',
+  'assets/icone/api.webp',
   'assets/cards/webp/332/back.webp',
   'assets/cards/webp/332/bastoni_1.webp',
   'assets/cards/webp/332/bastoni_2.webp',
