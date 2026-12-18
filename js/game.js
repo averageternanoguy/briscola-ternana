@@ -955,8 +955,41 @@
     show('home');
   }
 
+  /* ---------------- galleria delle 40 carte ---------------- */
+  const GAL_SEMI = [['denari', 'Denari'], ['coppe', 'Coppe'], ['spade', 'Spade'], ['bastoni', 'Bastoni']];
+  const GAL_RANGO = [['1', 'Asso', 11], ['3', 'Tre', 10], ['re', 'Re', 4], ['cavallo', 'Cavallo', 3], ['fante', 'Fante', 2], ['7', 'Sette', 0], ['6', 'Sei', 0], ['5', 'Cinque', 0], ['4', 'Quattro', 0], ['2', 'Due', 0]];
+  let galBuilt = false;
+  function buildGallery() {
+    const box = $('#carte-list');
+    box.innerHTML = '';
+    GAL_SEMI.forEach(([seme, nome]) => {
+      const sec = document.createElement('section');
+      sec.innerHTML = '<div class="cg-head"><h4>' + nome + '</h4><span>10 carte · 30 punti</span></div><div class="cg-grid"></div>';
+      const grid = sec.querySelector('.cg-grid');
+      GAL_RANGO.forEach(([r, rn, pt]) => {
+        const id = seme + '_' + r, label = rn + ' di ' + nome + (pt ? ' · ' + pt + ' punti' : ' · 0 punti');
+        const b = document.createElement('button');
+        b.className = 'cg-card'; b.type = 'button'; b.setAttribute('aria-label', label);
+        b.innerHTML = '<img loading="lazy" alt="' + label + '" src="' + cardSrc(id) + '">' + (pt ? '<span class="pt">' + pt + '</span>' : '');
+        b.addEventListener('click', () => {
+          const z = $('#carte-zoom');
+          z.querySelector('img').src = cardSrc(id); z.querySelector('img').alt = label;
+          z.querySelector('.cz-pt').textContent = rn + ' di ' + nome + ' · ' + pt + (pt === 1 ? ' punto' : ' punti');
+          z.classList.add('open');
+        });
+        grid.appendChild(b);
+      });
+      box.appendChild(sec);
+    });
+    galBuilt = true;
+  }
+
   /* ---------------- wiring ---------------- */
   function wire() {
+    $('#rules-carte').addEventListener('click', () => { SFX.play('tap'); if (!galBuilt) buildGallery(); $('#carte-list').scrollTop = 0; $('#carte-zoom').classList.remove('open'); openModal('carte'); });
+    $('#carte-close').addEventListener('click', () => closeModal('carte'));
+    $('#carte').addEventListener('click', (e) => { if (e.target.id === 'carte') closeModal('carte'); });
+    $('#carte-zoom').addEventListener('click', () => $('#carte-zoom').classList.remove('open'));
     $('#btn-play').addEventListener('click', () => { SFX.play('tap'); startMatch(store.level); });
     $('#btn-rules').addEventListener('click', () => { SFX.play('tap'); openModal('rules'); });
     $('#rules-close').addEventListener('click', () => closeModal('rules'));

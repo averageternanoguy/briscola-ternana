@@ -265,7 +265,18 @@
         <p>In tutto ci sono 120 punti: <b>vince chi supera 60</b>. Se finisce 60 a 60 è patta.</p>
         <p class="muted">A livello Facile e Normale il punteggio si vede durante la partita. A livello Inguastito no, come al tavolo vero: bisogna tenere il conto a mente.</p>
       </div>
+      <button class="btn btn-secondary" id="rules-carte"><span>VEDI TUTTE LE 40 CARTE</span></button>
       <button class="btn btn-primary" id="rules-close"><span>HO CAPITO</span></button>
+    </div>
+  </div>
+
+  <!-- ============ GALLERIA CARTE ============ -->
+  <div class="modal" id="carte" role="dialog" aria-modal="true" aria-label="Le 40 carte">
+    <div class="sheet sheet-carte">
+      <h3 class="sheet-title">Le 40 carte</h3>
+      <div class="carte-scroll" id="carte-list"></div>
+      <button class="btn btn-primary" id="carte-close"><span>INDIETRO</span></button>
+      <div class="carte-zoom" id="carte-zoom" aria-hidden="true"><img alt=""><span class="cz-pt"></span></div>
     </div>
   </div>
 
