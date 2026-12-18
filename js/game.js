@@ -739,8 +739,8 @@
   /* ---------------- trofei ---------------- */
   const trQueue = [];
   let trBusy = false;
-  function trophies(ids) {
-    const fresh = TR.unlock(store, ids || []);
+  function trophies(ids, online) {
+    const fresh = online ? TR.unlockOn(store, ids || []) : TR.unlock(store, ids || []);
     if (!fresh.length) return;
     save();
     fresh.forEach((id) => trQueue.push(id));
@@ -750,7 +750,7 @@
     const id = trQueue.shift();
     if (!id) { trBusy = false; return; }
     trBusy = true;
-    const t = TR.BY_ID[id], tier = TR.TIERS[t.tier];
+    const t = TR.BY_ID[id] || TR.BY_ID_ON[id], tier = TR.TIERS[t.tier];
     const el = $('#trophy-pop');
     el.style.setProperty('--tc', tier.color);
     el.className = 'trophy-pop tier-' + t.tier;
@@ -775,6 +775,26 @@
       list.appendChild(h);
       TR.LIST.filter((t) => t.tier === tid).forEach((t) => {
         const got = !!store.trofei[t.id];
+        const row = document.createElement('div');
+        row.className = 'tr-row' + (got ? '' : ' locked');
+        row.style.setProperty('--tc', tier.color);
+        row.innerHTML = '<img alt="" src="' + t.img + '"><p></p>' + (got ? '' : '<span class="tr-lock" aria-label="Da sbloccare"></span>');
+        row.querySelector('p').textContent = t.desc;
+        list.appendChild(row);
+      });
+    });
+    const nOn = TR.countOn(store);
+    const sep = document.createElement('div');
+    sep.className = 'tr-sep';
+    sep.innerHTML = '<span>Trofei online</span><b>' + nOn + ' / ' + TR.LIST_ON.length + '</b>';
+    list.appendChild(sep);
+    TR.TIER_ORDER.forEach((tid) => {
+      const tier = TR.TIERS[tid];
+      const h = document.createElement('div');
+      h.className = 'tr-tier'; h.style.setProperty('--tc', tier.color); h.textContent = tier.label;
+      list.appendChild(h);
+      TR.LIST_ON.filter((t) => t.tier === tid).forEach((t) => {
+        const got = !!store.trofeiOn[t.id];
         const row = document.createElement('div');
         row.className = 'tr-row' + (got ? '' : ' locked');
         row.style.setProperty('--tc', tier.color);
@@ -997,8 +1017,8 @@
   // Battute online (scelte da Federico): l'ordine conta, il server manda il numero
   const TAUNTS = ['Ciao lè', 'Daje!', 'Pozzi fa bau', "C'hai più culo che anima", 'Quisti fanno mucchiu', 'Pozzi arde', 'Te lu si fatto frega come un bambacione', "Do' vai, pe' tetti?"];
   const TAUNT_MS = 5000;
-  // Icone del profilo: arrivano col generatore. Finche' la lista e' vuota si usa l'iniziale del nome.
-  const ICONS = [];  // es. { id: 'thyrus', src: 'assets/icone/thyrus.webp' }
+  // Icone del profilo (gli id sono gli stessi del server). Se manca l'icona si usa l'iniziale del nome.
+  const ICONS = ['thyrus', 'pressa', 'pampepato', 'cascata', 'lancia', 'fontana', 'ciriole', 'acciaieria', 'valentino', 'api'].map((id) => ({ id, src: 'assets/icone/' + id + '.webp' }));
   const PIC_COLORS = ['#2E7759', '#C53417', '#3b6fb6', '#8a5a2b', '#7a3fa0', '#c48a12', '#1f7f86', '#b8456b', '#4b5a2a', '#5a5f6b'];
   const QUEUE_MS = 60000;
 
@@ -1355,6 +1375,7 @@
     else if (outcome === 'lose') { st.l++; st.streak = 0; }
     else st.d++;
     save();
+    trophies(TR.onEndOnline({ outcome, me: pts[0], reason: G.result.reason, priv: onMode === 'room', games: st.w + st.l + st.d, wins: st.w, streak: st.streak }), true);
     renderResult();
     show('result');
     SFX.play(outcome === 'win' ? 'win' : outcome === 'lose' ? 'lose' : 'draw');
