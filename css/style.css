@@ -618,3 +618,5 @@ a { color: inherit; -webkit-touch-callout: none; }
   .btn-online { min-height: 46px; font-size: 20px; }
   .home-body { gap: 9px; }
 }
+.tr-sep { display: flex; align-items: center; justify-content: space-between; margin: 20px 4px 4px; padding-top: 14px; border-top: 2px solid rgba(253,250,243,.18); font-family: var(--display); font-size: 20px; letter-spacing: .14em; text-transform: uppercase; color: var(--cream); }
+.tr-sep b { font-size: 15px; color: var(--yellow); letter-spacing: .06em; }
