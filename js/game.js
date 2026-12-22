@@ -1523,13 +1523,7 @@
     openInvite();
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && !window.__noSW) {
       navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
-      // a new version took over: reload once so the new cards/art show at once
-      const hadController = !!navigator.serviceWorker.controller;
-      let reloaded = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || reloaded || current === 'game') return;
-        reloaded = true; location.reload();
-      });
+      // no reload when a new version takes over: it would kick the player back to the home. It shows at the next opening.
     }
   }
 
