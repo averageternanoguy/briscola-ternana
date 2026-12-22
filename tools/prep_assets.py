@@ -14,8 +14,7 @@ Outputs (runtime):
   assets/art/avv_<level>.webp|.jpg 512x512 circular avatars
   assets/art/logo_white.webp|.png, logo_black.webp, icon_atg.webp
   assets/cards/webp/<w>/<id>.webp  card faces at 332w and 166w
-  icons/icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png
-The title logo (assets/art/title.svg/.webp/.png) is built by tools/build_title.js.
+The title logo (assets/art/title.svg/.webp/.png) is built by tools/build_title.js, the app icons by tools/icona.py.
 """
 import os
 import numpy as np
@@ -24,10 +23,7 @@ from PIL import Image, ImageFilter, ImageDraw, ImageOps
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, 'assets', 'art')
 CARDS = os.path.join(ROOT, 'assets', 'cards')
-ICONS = os.path.join(ROOT, 'icons')
 
-GREEN = (0x2E, 0x77, 0x59)
-CREAM = (0xFD, 0xFA, 0xF3)
 
 
 def p(*a):
@@ -39,14 +35,6 @@ def icon_mask(size):
     ic = Image.open(p(ART, '1000323114.png')).convert('RGBA')
     ic = ic.resize((size, size), Image.LANCZOS)
     return np.asarray(ic.split()[3]).astype(np.float32) / 255.0, ic
-
-
-def tower_only(size):
-    """Tower symbol without the coloured ring (pixels inside 62% radius)."""
-    m, ic = icon_mask(size)
-    yy, xx = np.mgrid[0:size, 0:size]
-    r = np.hypot(xx - size / 2, yy - size / 2) / (size / 2)
-    return m * (r < 0.80), ic
 
 
 # ---------------------------------------------------------------- table
@@ -157,7 +145,7 @@ def build_portraits():
         rgba.save(p(ART, 'avv_%s.webp' % lvl), 'WEBP', quality=84, method=6)
 
 
-# ---------------------------------------------------------------- logos + icons
+# ---------------------------------------------------------------- logos
 def build_logos():
     w = Image.open(p(ART, '1000000488.png')).convert('RGBA')
     b = Image.open(p(ART, '1000000489.png')).convert('RGBA')
@@ -170,25 +158,6 @@ def build_logos():
     ic = Image.open(p(ART, '1000323114.png')).convert('RGBA').resize((256, 256), Image.LANCZOS)
     ic.save(p(ART, 'icon_atg.webp'), 'WEBP', quality=90, method=6)
     ic.save(p(ART, 'icon_atg.png'), optimize=True)
-
-    os.makedirs(ICONS, exist_ok=True)
-
-    def app_icon(size, scale, rounded=False):
-        S = size * 4
-        bg = Image.new('RGBA', (S, S), GREEN + (255,))
-        m, _ = tower_only(int(S * scale))
-        tw = Image.new('RGBA', m.shape[::-1], CREAM + (0,))
-        tw.putalpha(Image.fromarray((m * 255).astype(np.uint8)))
-        # crop the tower's bbox and centre it
-        tw = tw.crop(tw.getbbox())
-        bg.alpha_composite(tw, ((S - tw.width) // 2, (S - tw.height) // 2))
-        return bg.resize((size, size), Image.LANCZOS)
-
-    app_icon(192, 1.25).save(p(ICONS, 'icon-192.png'), optimize=True)
-    app_icon(512, 1.25).save(p(ICONS, 'icon-512.png'), optimize=True)
-    app_icon(512, 0.85).save(p(ICONS, 'icon-maskable-512.png'), optimize=True)
-    app_icon(180, 1.2).convert('RGB').save(p(ICONS, 'apple-touch-icon.png'), optimize=True)
-    app_icon(64, 1.35).save(p(ICONS, 'favicon-64.png'), optimize=True)
 
 
 # ---------------------------------------------------------------- cards
