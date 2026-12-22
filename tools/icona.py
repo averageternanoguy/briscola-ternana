@@ -6,6 +6,7 @@ Scrive icons/icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon
 """
 import math
 import os
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,21 +49,36 @@ def shadow(img, mask, xy, blur, alpha):
     img.paste((0, 0, 0), (0, 0), m.filter(ImageFilter.GaussianBlur(blur)))
 
 
-def icon(hd, wd, head_w, word_w=0, word_y=0):
-    """Misure in frazioni del lato. Senza word_w: solo il drago."""
+def arc(wd, r_out, height, degrees):
+    """La scritta piegata ad arco attorno al centro dell'icona (raggi in frazioni del lato)."""
+    S = N * 2
+    y, x = np.mgrid[0:S, 0:S].astype(np.float32) / S - .5
+    r, a = np.hypot(x, y), np.degrees(np.arctan2(x, -y))
+    u, v = (a / degrees + .5) * wd.width, (r_out - r) / height * wd.height
+    ok = (u >= 0) & (u < wd.width) & (v >= 0) & (v < wd.height)
+    out = np.zeros((S, S), np.uint8)
+    out[ok] = np.asarray(wd)[v[ok].astype(int), u[ok].astype(int)]
+    return Image.fromarray(out).resize((N, N), Image.LANCZOS)
+
+
+def icon(hd, wd, head_w, word_w=0, word_y=0, bent=None, dx=6):
+    """Misure in frazioni del lato. Senza word_w né bent: solo il drago."""
     g = Image.radial_gradient('L').resize((N * 2, N * 2)).crop((N // 2, N // 4, N // 2 + N, N // 4 + N))
     img = Image.composite(Image.new('RGB', (N, N), GREEN_OUT), Image.new('RGB', (N, N), GREEN_IN), g)
-    if word_w:
+    if bent:
+        t, x, y = arc(wd, *bent), 0, 0
+    elif word_w:
         w = round(N * word_w)
         t = wd.resize((w, round(wd.height * w / wd.width)), Image.LANCZOS)
         x, y = (N - w) // 2, round(N * word_y)
+    if bent or word_w:
         shadow(img, t, (x + 8, y + 16), 10, .5)
         for k in range(9, 0, -1):
             img.paste(DARK, (x, y + k), t)
         img.paste(CREAM, (x, y), t)
     w = round(N * head_w)
     h = hd.resize((w, round(hd.height * w / hd.width)), Image.LANCZOS)
-    xy = ((N - w) // 2 + 6, N - h.height + 2)
+    xy = ((N - w) // 2 + dx, N - h.height + 2)
     shadow(img, h.getchannel('A'), (xy[0] + 14, xy[1] + 14), 16, .45)
     img.paste(h, xy, h)
     return img
@@ -71,8 +87,8 @@ def icon(hd, wd, head_w, word_w=0, word_y=0):
 if __name__ == '__main__':
     hd, wd = head(), word()
     full = icon(hd, wd, .80, .86, .065)
-    # Android ritaglia l'icona a cerchio: scritta più stretta e più in basso
-    mask = icon(hd, wd, .71, .60, .175)
+    # Android ritaglia l'icona (a cerchio si vede circa l'87% del lato): scritta ad arco lungo il bordo
+    mask = icon(hd, wd, .72, bent=(.402, .165, 128), dx=2)
     small = icon(hd, wd, .92)  # a 64 px la scritta non si legge
     for im, size, name in ((full, 192, 'icon-192'), (full, 512, 'icon-512'), (mask, 512, 'icon-maskable-512'), (full, 180, 'apple-touch-icon'), (small, 64, 'favicon-64')):
         im.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, name + '.png'), optimize=True)
