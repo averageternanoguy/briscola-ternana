@@ -54,11 +54,24 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebK
   await ready(p); await p.clock.runFor(6000); assert(await visible(p), 'torna dopo 30 giorni');
   await done(p, 'iPhone');
 
-  p = await open(ANDROID);
-  await p.clock.runFor(8000);
-  await fire(p, 'dismissed'); await p.clock.runFor(3000); assert(await visible(p)); await shot(p, 'android_invito');
-  await p.click('#aggiungi-si'); await p.waitForTimeout(100); assert.strictEqual(await p.evaluate(() => window.__prompted), 1); assert(!(await visible(p)));
-  await done(p, 'Android, richiesta');
+  const K = 'briscolaTernana.v1';
+  const related = () => { navigator.getInstalledRelatedApps = async () => (localStorage.installed ? [{ platform: 'webapp' }] : []); };
+  p = await open(ANDROID, { init: related });
+  await p.clock.runFor(4500); assert(await visible(p), 'compare subito, senza la richiesta di Chrome'); await shot(p, 'android_invito');
+  await p.click('#aggiungi-si'); assert.match(await p.innerText('#passi'), /menu del browser/); await p.waitForTimeout(400); await p.click('#passi-close'); await p.waitForTimeout(400);
+  await fire(p, 'accepted'); await p.click('#aggiungi-si'); await p.waitForTimeout(100);
+  assert.strictEqual(await p.evaluate(() => window.__prompted), 1); assert(!(await visible(p)));
+  await p.evaluate(() => { localStorage.installed = 1; }); await ready(p); await p.clock.runFor(6000); assert(!(await visible(p)), 'installata: niente invito nel browser');
+  await p.evaluate(() => { localStorage.removeItem('installed'); }); await ready(p); await p.clock.runFor(6000); assert(await visible(p), 'tolta dalla Home: torna');
+  await p.click('#aggiungi-no'); await ready(p); await p.clock.runFor(6000); assert(!(await visible(p)), 'zitto dopo la X');
+  await p.evaluate((k) => { const s = JSON.parse(localStorage[k]); s.casa = Date.now() + 3650 * 864e5; localStorage[k] = JSON.stringify(s); }, K);
+  await ready(p); await p.clock.runFor(6000); assert(await visible(p), 'vecchio silenzio di 10 anni annullato');
+  await done(p, 'Android, Chrome');
+
+  p = await open(ANDROID, { init: () => { delete Navigator.prototype.getInstalledRelatedApps; } });
+  await p.clock.runFor(4500); assert(await visible(p)); await fire(p, 'dismissed'); await p.click('#aggiungi-si'); await p.waitForTimeout(100);
+  await ready(p); await p.clock.runFor(6000); assert(!(await visible(p)), 'zitto dopo il rifiuto');
+  await done(p, 'Android, altri browser');
 
   p = await open(ANDROID + ' Instagram 400.0.0.0 Android');
   await p.clock.runFor(4500); assert(await visible(p)); await p.click('#aggiungi-si'); assert.match(await p.innerText('#passi'), /Apri in Chrome/); await shot(p, 'instagram_android_passi');
