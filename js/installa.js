@@ -8,10 +8,11 @@
 (function () {
   'use strict';
   const $ = (s) => document.querySelector(s);
-  const DAY = 864e5, SILENCE = 30, INSTALLED = 3650;
+  const DAY = 864e5, SILENCE = 30;
   const ua = navigator.userAgent;
   const inApp = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|Threads|Barcelona/i.test(ua);
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
   const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const STEPS = {
     inApp: ['Tocca i tre puntini in alto a destra.', 'Scegli ' + (ios ? '“Apri nel browser esterno”' : '“Apri in Chrome” o “Apri nel browser”') + '.', 'Quando la pagina si riapre, tocca di nuovo “Aggiungi”.'],
@@ -21,21 +22,29 @@
 
   function start({ store, save, openModal, closeModal, tap }) {
     if (installed()) return;
-    let request = null;
+    let request = null, done = false;
+    // la prima versione, dopo l'installazione, taceva per 10 anni: chi toglieva il gioco non rivedeva più l'invito
+    if (store.casa > Date.now() + (SILENCE + 1) * DAY) { store.casa = 0; save(); }
     const banner = $('#aggiungi'), entry = $('#rules-aggiungi');
     entry.hidden = false;
 
     const snooze = (days) => { banner.hidden = true; store.casa = Date.now() + days * DAY; save(); };
-    const invite = () => {
-      if (!installed() && matchMedia('(pointer: coarse)').matches && Date.now() > (store.casa || 0)) banner.hidden = false;
+    // Chrome su Android sa dire se il gioco è già installato (related_applications nel manifest).
+    const canCheck = 'getInstalledRelatedApps' in navigator;
+    const alreadyThere = async () => { try { return canCheck && (await navigator.getInstalledRelatedApps()).length > 0; } catch (e) { return false; } };
+    const invite = async () => {
+      if (installed() || Date.now() < (store.casa || 0) || await alreadyThere() || done) return;
+      banner.hidden = false;
     };
+    // se il browser sa quando il gioco c'è, non serve tacere: toglierlo fa tornare l'invito
+    const added = (ok) => { done = true; snooze(ok && canCheck ? 0 : SILENCE); };
     const add = async () => {
       tap();
       if (request) {
         const r = request; request = null; // si può usare una volta sola
         r.prompt();
         const { outcome } = await r.userChoice;
-        snooze(outcome === 'accepted' ? INSTALLED : SILENCE);
+        added(outcome === 'accepted');
         return;
       }
       $('#passi').replaceChildren(...STEPS[inApp ? 'inApp' : ios ? 'ios' : 'other'].map((t) => {
@@ -50,10 +59,11 @@
     $('#passi-close').addEventListener('click', () => closeModal('passi-home'));
     $('#passi-home').addEventListener('click', (e) => { if (e.target.id === 'passi-home') closeModal('passi-home'); });
 
-    // Su Android la richiesta arriva solo se il gioco non è già installato: l'invito aspetta lei.
-    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); request = e; setTimeout(invite, 2500); });
-    window.addEventListener('appinstalled', () => { snooze(INSTALLED); entry.hidden = true; });
-    if (inApp || ios) setTimeout(invite, 4000);
+    // Chrome manda la richiesta solo dopo un tocco e 30 secondi sulla pagina: l'invito non la aspetta.
+    // Chi tocca "Aggiungi" prima che arrivi vede i passaggi.
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); request = e; });
+    window.addEventListener('appinstalled', () => { added(true); entry.hidden = true; });
+    if (inApp || ios || android) setTimeout(invite, 4000);
   }
 
   window.BriscolaInstalla = { start };
