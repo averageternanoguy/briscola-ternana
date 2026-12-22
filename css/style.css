@@ -147,7 +147,7 @@ a { color: inherit; -webkit-touch-callout: none; }
   background:
     linear-gradient(180deg, rgba(20,8,5,.55) 0%, rgba(20,8,5,.18) 30%, rgba(20,8,5,.30) 52%, rgba(16,8,5,.78) 100%);
 }
-.brand { position: relative; width: 100%; height: clamp(210px, 39dvh, 350px); margin-top: clamp(0px, 2.5dvh, 24px); display: flex; align-items: center; justify-content: center; flex: none; }
+.brand { position: relative; width: 100%; height: clamp(210px, 39dvh, 350px); margin-top: clamp(0px, 2.5dvh, 24px); display: flex; align-items: center; justify-content: center; flex: 0 1 auto; min-height: 130px; /* si stringe sugli schermi corti: i pulsanti restano dentro */ }
 .brand-fan { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .fan-card {
   position: absolute; width: clamp(80px, 25vw, 114px); aspect-ratio: 664 / 1049;
@@ -646,11 +646,11 @@ a { color: inherit; -webkit-touch-callout: none; }
   box-shadow: 3px 8px 18px rgba(0,0,0,.45);
   animation: aggiungiSu .35s var(--ease-out);
 }
-/* prende il posto della firma; dove lo schermo è corto il titolo si stringe per fargli spazio */
+/* prende il posto della firma */
 .aggiungi:not([hidden]) + .atg-link { visibility: hidden; }
 #home .atg-link { flex: none; }
-.brand { transition: margin-top .35s var(--ease-out), flex-shrink .35s var(--ease-out); }
-#home:has(.aggiungi:not([hidden])) .brand { margin-top: 0; flex-shrink: 1; min-height: 130px; }
+.brand { transition: margin-top .35s var(--ease-out); }
+#home:has(.aggiungi:not([hidden])) .brand { margin-top: 0; }
 .aggiungi img { width: 40px; height: 40px; border-radius: 10px; flex: none; }
 .aggiungi p { flex: 1; font-weight: 800; font-size: 14.5px; line-height: 1.2; }
 .aggiungi .btn { flex: none; min-height: 40px; padding: 0 14px; border-radius: 13px; font-size: 15px; box-shadow: none; }
