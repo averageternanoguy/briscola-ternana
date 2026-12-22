@@ -1013,6 +1013,7 @@
     $('#btn-rematch').addEventListener('click', () => { SFX.play('tap'); if (G && G.online) askRematch(); else startMatch(G ? G.level : store.level); });
     $('#btn-change').addEventListener('click', () => { SFX.play('tap'); quitToHome(); });
     wireOnline();
+    window.BriscolaInstalla.start({ store, save, openModal, closeModal, tap: () => SFX.play('tap') });
     $('#btn-share').addEventListener('click', shareResult);
 
     // audio unlock on first gesture (and again if the context gets suspended)

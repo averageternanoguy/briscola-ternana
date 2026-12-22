@@ -1,5 +1,5 @@
 /* Briscola Ternana - offline cache (cache-first, versioned). Bump VERSION when assets change. */
-const VERSION = 'bt-v18';
+const VERSION = 'bt-v19';
 const ASSETS = [
   './',
   'index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   'js/game.js',
   'js/trofei.js',
   'js/online.js',
+  'js/installa.js',
   'assets/fonts/anton-latin-400-normal.woff2',
   'assets/fonts/inter-latin-500-normal.woff2',
   'assets/fonts/inter-latin-700-normal.woff2',

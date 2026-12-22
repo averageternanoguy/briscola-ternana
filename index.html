@@ -69,6 +69,13 @@
       </div>
     </div>
 
+    <!-- invito, prende il posto della firma finché è aperto -->
+    <aside class="aggiungi" id="aggiungi" aria-label="Aggiungi alla Home" hidden>
+      <img src="icons/icon-192.png" alt="">
+      <p>Aggiungi alla Home</p>
+      <button class="btn btn-green" id="aggiungi-si">Aggiungi</button>
+      <button class="aggiungi-x" id="aggiungi-no" aria-label="Non adesso"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    </aside>
     <a class="atg-link" href="https://www.instagram.com/averageternanoguy/" target="_blank" rel="noopener" aria-label="Average Ternano Guy su Instagram">
       <img src="assets/art/logo_white.webp" alt="Average Ternano Guy">
     </a>
@@ -266,9 +273,19 @@
         <p class="muted">A livello Facile e Normale il punteggio si vede durante la partita. A livello Inguastito no, come al tavolo vero: bisogna tenere il conto a mente.</p>
         <h4>Account e dati</h4>
         <p>Per giocare non serve nessun account. Sblocchi, trofei e statistiche restano salvati solo su questo dispositivo: se giochi da un altro telefono o computer non ritrovi le cose che hai sbloccato qui.</p>
+        <button class="btn btn-secondary" id="rules-aggiungi" hidden>Aggiungi alla Home</button>
       </div>
       <button class="btn btn-secondary" id="rules-carte"><span>VEDI TUTTE LE 40 CARTE</span></button>
       <button class="btn btn-primary" id="rules-close"><span>HO CAPITO</span></button>
+    </div>
+  </div>
+
+  <!-- ============ AGGIUNGI ALLA HOME ============ -->
+  <div class="modal" id="passi-home" role="dialog" aria-modal="true" aria-label="Aggiungi alla Home">
+    <div class="sheet">
+      <h3 class="sheet-title">Aggiungi alla Home</h3>
+      <ol class="passi" id="passi"></ol>
+      <button class="btn btn-primary" id="passi-close"><span>HO CAPITO</span></button>
     </div>
   </div>
 
@@ -305,6 +322,7 @@
 <script src="js/share.js"></script>
 <script src="js/trofei.js"></script>
 <script src="js/online.js"></script>
+<script src="js/installa.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
