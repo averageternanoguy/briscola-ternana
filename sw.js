@@ -1,5 +1,5 @@
 /* Briscola Ternana - offline cache (cache-first, versioned). Bump VERSION when assets change. */
-const VERSION = 'bt-v21';
+const VERSION = 'bt-v22';
 const ASSETS = [
   './',
   'index.html',
